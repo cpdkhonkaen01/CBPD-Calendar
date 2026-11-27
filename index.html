@@ -385,9 +385,17 @@
   .weekdays div:first-child{color:#FFD2C4;}
   .grid{
     display:grid;
-    grid-template-columns:repeat(7,1fr);
-    grid-auto-rows:112px;
   }
+  .calendar-week{
+    --task-top:37px;
+    --task-step:22px;
+    --task-height:20px;
+    --task-gutter:6px;
+    display:grid;
+    grid-template-columns:repeat(7,minmax(0,1fr));
+    grid-template-rows:112px;
+  }
+  .calendar-week.has-overflow{grid-template-rows:132px;}
   .cell{
     border-right:1px solid var(--color-border);
     border-bottom:1px solid var(--color-border);
@@ -430,12 +438,6 @@
     transform:rotate(-8deg);
     opacity:0.55;
   }
-  .task-list{
-    margin-top:5px;
-    display:flex;
-    flex-direction:column;
-    gap:3px;
-  }
   .task-pill{
     font-size:11px;
     font-family:var(--font-body);
@@ -446,24 +448,21 @@
     overflow:hidden;
     text-overflow:ellipsis;
     color:#fff;
-    display:flex;
-    align-items:center;
-    gap:4px;
+    display:block;
+    grid-row:1;
+    z-index:1;
+    align-self:start;
+    margin:calc(var(--task-top) + var(--lane) * var(--task-step)) var(--task-gutter) 0;
+    height:var(--task-height);
+    min-width:0;
+    border:0;
+    cursor:pointer;
+    text-align:left;
+    line-height:1.2;
   }
-  .task-pill .icon{width:10px; height:10px; stroke:rgba(255,255,255,0.9); flex-shrink:0;}
-  .task-pill.multi-day{font-weight:700;}
-  .multi-day-mark{
-    flex:0 0 auto;
-    font-size:11px;
-    line-height:1;
-    opacity:.9;
-  }
-  .task-pill.project{background:var(--type-project);}
-  .task-pill.participate{background:var(--type-participate);}
-  .task-pill.monitor{background:var(--type-monitor);}
-  .task-pill.followup{background:var(--type-followup); color:#fff;}
-  .task-pill.other{background:var(--type-other); color:#fff;}
   .more-tasks{
+    position:absolute;
+    inset:calc(var(--task-top) + 3 * var(--task-step)) var(--task-gutter) auto;
     font-size:10.5px;
     color:var(--color-text-muted);
     font-family:var(--font-mono);
@@ -1316,16 +1315,22 @@
     .stat-card .label{font-size:9.5px; line-height:1.25;}
     .calendar-wrap{width:100%; margin-top:10px; padding:0 4px;}
     .calendar-card{border-radius:10px;}
-    .grid{grid-auto-rows:92px;}
+    .calendar-week{
+      --task-top:27px;
+      --task-step:19px;
+      --task-height:18px;
+      --task-gutter:2px;
+      grid-template-rows:92px;
+    }
+    .calendar-week.has-overflow{grid-template-rows:120px;}
     .cell{padding:3px 2px 2px;}
     .daynum{width:22px; height:22px; font-size:11px;}
-    .task-list{margin-top:2px; gap:1px;}
     .task-pill{min-height:18px; font-size:8px; line-height:1.15; padding:1px 3px; border-radius:4px;}
     .more-tasks{
       display:flex;
       align-items:center;
       justify-content:center;
-      width:100%;
+      width:auto;
       min-height:30px;
       padding:3px 2px;
       border:1px solid #91CFBB;
@@ -2663,11 +2668,6 @@ function getTaskDateRange(task){
   };
 }
 
-function taskOccursOnDate(task, isoDate){
-  const range = getTaskDateRange(task);
-  return Boolean(range.start) && isoDate >= range.start && isoDate <= range.end;
-}
-
 function taskOverlapsRange(task, rangeStart, rangeEnd){
   const range = getTaskDateRange(task);
   return Boolean(range.start) && range.start <= rangeEnd && range.end >= rangeStart;
@@ -2752,10 +2752,20 @@ function renderCalendar(){
   const daysInMonth = new Date(y, m+1, 0).getDate();
   const daysInPrevMonth = new Date(y, m, 0).getDate();
   const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+  const filteredTasks = mockTasks.filter(taskMatchesFilters);
+  let week;
+  let weekDays;
 
   for(let i=0; i<totalCells; i++){
+    if(i % 7 === 0){
+      week = document.createElement('div');
+      week.className = 'calendar-week';
+      weekDays = [];
+      grid.appendChild(week);
+    }
     const cell = document.createElement('div');
     cell.className = 'cell';
+    cell.style.gridArea = `1 / ${i % 7 + 1}`;
     let cellDate, dayNum, otherMonth = false;
 
     if(i < startOffset){
@@ -2778,30 +2788,9 @@ function renderCalendar(){
       cell.classList.add('is-today');
     }
 
-    const dayTasks = mockTasks.filter(t => taskOccursOnDate(t, iso) && taskMatchesFilters(t));
-    const isMobileCalendar = window.matchMedia('(max-width:760px)').matches;
-    const visibleLimit = isMobileCalendar && dayTasks.length > 3 ? 1 : 3;
-    const visible = dayTasks.slice(0, visibleLimit);
-    const remaining = dayTasks.length - visible.length;
-
-    let pillsHtml = visible.map(t => {
-      const cls = t.type;
-      const color = getTaskTypeColor(t.type);
-      const range = getTaskDateRange(t);
-      const isMultiDay = range.end !== range.start;
-      const rangeLabel = isMultiDay ? ` · ${formatThaiDate(range.start)} – ${formatThaiDate(range.end)}` : '';
-      const locationLabel = t.location ? ` · ${t.location}` : '';
-      const tip = `${t.title}${rangeLabel}${locationLabel}`;
-      return `<div class="task-pill ${cls}${isMultiDay ? ' multi-day' : ''}" style="background:${escapeHtml(color)}" data-id="${escapeHtml(t.id)}" title="${escapeHtml(tip)}">${isMultiDay ? '<span class="multi-day-mark" aria-hidden="true">↔</span>' : ''}${escapeHtml(t.title)}</div>`;
-    }).join('');
-    if(remaining > 0){
-      pillsHtml += `<button type="button" class="more-tasks" data-date="${iso}" aria-label="ดูงานทั้งหมด ${dayTasks.length} งาน วันที่ ${formatThaiDate(iso)}">ดูทั้งหมด ${dayTasks.length} งาน</button>`;
-    }
-
     cell.innerHTML = `
       <span class="daynum">${dayNum}</span>
       <span class="add-hint"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
-      <div class="task-list">${pillsHtml}</div>
     `;
 
     cell.addEventListener('click', (e) => {
@@ -2809,33 +2798,70 @@ function renderCalendar(){
       openModal(null, iso);
     });
 
-    const moreButton = cell.querySelector('.more-tasks');
-    if(moreButton){
-      moreButton.addEventListener('click', (e) => {
-        e.stopPropagation();
-        activeView = 'list';
-        updateViewVisibility();
-        requestAnimationFrame(() => {
-          const dayGroup = document.querySelector(`.list-date-group[data-date="${iso}"]`);
-          if(dayGroup) dayGroup.scrollIntoView({behavior:'smooth', block:'start'});
-        });
-      });
-    }
-
-    cell.querySelectorAll('.task-pill').forEach(pill => {
-      pill.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const task = mockTasks.find(t => t.id == pill.dataset.id);
-        showTaskSummary(task);
-      });
-    });
-
-    grid.appendChild(cell);
+    week.appendChild(cell);
+    weekDays.push({cell, iso, date:cellDate, count:0, hidden:0});
+    if(weekDays.length === 7) renderCalendarWeekTasks(week, weekDays, filteredTasks);
   }
 
   renderListView();
   updateStats();
   updateViewVisibility();
+}
+
+function renderCalendarWeekTasks(week, days, tasks){
+  const lanes = Array(3).fill(0);
+  const segments = tasks.map(task => ({task, ...getTaskDateRange(task)}))
+    .filter(({start, end}) => start && start <= days[6].iso && end >= days[0].iso)
+    .sort((a,b) => Number(b.end !== b.start) - Number(a.end !== a.start) || a.start.localeCompare(b.start));
+
+  for(const {task, start, end} of segments){
+    const first = days.findIndex(day => day.iso >= start);
+    const last = days.findLastIndex(day => day.iso <= end);
+    const mask = ((1 << (last - first + 1)) - 1) << first;
+    const lane = lanes.findIndex(occupied => (occupied & mask) === 0);
+    for(const day of days.slice(first, last + 1)){
+      day.count++;
+      if(lane < 0) day.hidden++;
+    }
+    if(lane < 0) continue;
+    lanes[lane] |= mask;
+
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'task-pill';
+    pill.style.gridColumn = `${first + 1} / ${last + 2}`;
+    pill.style.setProperty('--lane', lane);
+    pill.style.background = getTaskTypeColor(task.type);
+    pill.textContent = task.title;
+    const dateRange = end !== start ? `${formatThaiDate(start)} – ${formatThaiDate(end)}` : formatThaiDate(start);
+    pill.title = [task.title, dateRange, task.location].filter(Boolean).join(' · ');
+    pill.setAttribute('aria-label', pill.title);
+    pill.addEventListener('click', () => showTaskSummary(task));
+    week.appendChild(pill);
+  }
+
+  for(const {cell, iso, date, count, hidden} of days){
+    if(!hidden) continue;
+    week.classList.add('has-overflow');
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'more-tasks';
+    more.textContent = `ดูทั้งหมด ${count} งาน`;
+    more.setAttribute('aria-label', `ดูงานทั้งหมด ${count} งาน วันที่ ${formatThaiDate(iso)}`);
+    more.addEventListener('click', async () => {
+      activeView = 'list';
+      if(viewDate.getMonth() !== date.getMonth() || viewDate.getFullYear() !== date.getFullYear()){
+        viewDate = new Date(date.getFullYear(), date.getMonth(), 1);
+        await renderOrLoadCurrentWindow();
+      }else{
+        updateViewVisibility();
+      }
+      if(activeView === 'list'){
+        document.querySelector(`.list-date-group[data-date="${iso}"]`)?.scrollIntoView({block:'start'});
+      }
+    });
+    cell.appendChild(more);
+  }
 }
 
 function renderListView(){
