@@ -1233,7 +1233,7 @@
 
   @media (max-width:760px){
     body{padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px));}
-    #btnAddTask, .view-switch .view-btn:not([data-view="report"]){display:none;}
+    #btnAddTask, .view-switch{display:none;}
     .mobile-nav{
       position:fixed;
       z-index:20;
@@ -1344,8 +1344,6 @@
     .cal-controls{padding:9px 8px; gap:8px;}
     .cal-tools{display:none;}
     .view-filter-bar{padding:8px; gap:8px; align-items:stretch;}
-    .view-switch{padding:0; background:#fff;}
-    .view-switch .view-btn{min-height:38px; font-size:12px;}
     .filter-tools{width:100%; gap:6px;}
     .owner-filter{flex:1;}
     .owner-filter select{min-width:0; width:100%;}
@@ -4090,6 +4088,15 @@ document.getElementById('btnToday').addEventListener('click', () => {
 });
 
 /* ============ View and filters ============ */
+const mobileLayout = window.matchMedia('(max-width:760px)');
+mobileLayout.addEventListener('change', event => {
+  if(event.matches && activeView === 'report'){
+    activeView = 'calendar';
+    updateViewVisibility();
+    window.scrollTo(0, 0);
+  }
+});
+
 document.querySelectorAll('.view-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     const changed = btn.dataset.view !== activeView;
