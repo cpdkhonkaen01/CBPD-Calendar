@@ -552,6 +552,7 @@
     max-height:90vh;
     overflow-y:auto;
   }
+  .modal:not(.summary-mode) #btnClose{display:none;}
   .modal.summary-mode{max-width:680px; padding-top:20px;}
   .modal.summary-mode .modal-head{
     position:absolute;
@@ -1970,6 +1971,7 @@ function normalizeResponsiblePeople(value){
   return rows.map(item => ({
     name:String(item?.name || '').trim(),
     position:String(item?.position || '').trim(),
+    aliases:[...new Set((Array.isArray(item?.aliases) ? item.aliases : []).map(name => String(name).trim()).filter(Boolean))],
   })).filter(item => {
     const key = item.name.toLocaleLowerCase('th');
     if(!item.name || seen.has(key)) return false;
@@ -2239,6 +2241,7 @@ let adminPassword = '';
 function createAdminPersonRow(person = {name:'', position:''}){
   const row = document.createElement('div');
   row.className = 'admin-person-row';
+  row.dataset.previousNames = JSON.stringify([person.name, ...(person.aliases || [])].filter(Boolean));
 
   const nameInput = document.createElement('input');
   nameInput.className = 'admin-person-name';
@@ -2518,6 +2521,7 @@ adminForm.addEventListener('submit', async event => {
   const people = [...adminPeopleList.querySelectorAll('.admin-person-row')].map(row => ({
     name:row.querySelector('.admin-person-name').value.trim(),
     position:row.querySelector('.admin-person-position').value.trim(),
+    aliases:JSON.parse(row.dataset.previousNames || '[]'),
   }));
   if(people.some(person => !person.name)){
     showToast('กรุณากรอกชื่อให้ครบทุกรายการ', 'warn');
@@ -2564,9 +2568,21 @@ adminForm.addEventListener('submit', async event => {
   }
 });
 
+function ownerNameKey(name){
+  return String(name || '').replace(/^\s*\([^)]*\)\s*/, '').replace(/\s+/g, ' ').trim();
+}
+
+function resolveOwnerName(name){
+  if(responsiblePeople.some(person => person.name === name)) return name;
+  const key = ownerNameKey(name);
+  const matches = responsiblePeople.filter(person =>
+    [person.name, ...(person.aliases || [])].some(alias => ownerNameKey(alias) === key));
+  return matches.length === 1 ? matches[0].name : name;
+}
+
 function getTaskOwners(task){
-  if(Array.isArray(task.owners)) return task.owners;
-  return task.owner ? [task.owner] : [];
+  const names = Array.isArray(task.owners) ? task.owners : (task.owner ? [task.owner] : []);
+  return [...new Set(names.map(resolveOwnerName))];
 }
 
 function taskMatchesFilters(task){
@@ -2626,7 +2642,8 @@ function getTaskOccurrenceDatesInMonth(task, year, month){
 
 function populateOwnerFilter(){
   const select = document.getElementById('ownerFilter');
-  const owners = [...new Set([...responsiblePeople.map(p => p.name), ...mockTasks.flatMap(getTaskOwners)])];
+  const owners = responsiblePeople.map(p => p.name);
+  selectedOwner = resolveOwnerName(selectedOwner);
   if(selectedOwner !== 'all' && !owners.includes(selectedOwner)) selectedOwner = 'all';
   select.innerHTML = '<option value="all">ผู้รับผิดชอบทั้งหมด</option>';
   owners.forEach(owner => {
@@ -2889,8 +2906,8 @@ function getCustomReportRange(){
 }
 
 function populateReportPeople(){
-  const previous = reportPerson.value || (selectedOwner !== 'all' ? selectedOwner : '');
-  const names = [...new Set([...responsiblePeople.map(p => p.name), ...mockTasks.flatMap(getTaskOwners), ...reportState.tasks.flatMap(getTaskOwners)])];
+  const previous = resolveOwnerName(reportPerson.value || (selectedOwner !== 'all' ? selectedOwner : ''));
+  const names = responsiblePeople.map(p => p.name);
   reportPerson.replaceChildren(new Option('ผู้รับผิดชอบทุกคน', '*'));
   names.forEach(name => reportPerson.add(new Option(name, name)));
   reportPerson.value = previous === '*' || names.includes(previous) ? previous : (names[0] || '*');
@@ -3820,7 +3837,9 @@ function closeModal(){
 }
 
 document.getElementById('btnAddTask').addEventListener('click', () => openModal(null, dstr(viewDate.getFullYear(), viewDate.getMonth(), 13)));
-document.getElementById('btnClose').addEventListener('click', closeModal);
+document.getElementById('btnClose').addEventListener('click', () => {
+  if(modal.classList.contains('summary-mode')) closeModal();
+});
 document.getElementById('btnCancel').addEventListener('click', closeModal);
 document.getElementById('btnEditTask').addEventListener('click', () => {
   const task = mockTasks.find(t => t.id === selectedTaskId);
@@ -3831,7 +3850,9 @@ document.getElementById('btnEditTask').addEventListener('click', () => {
   }
   openModal(task);
 });
-overlay.addEventListener('click', (e) => { if(e.target === overlay) closeModal(); });
+overlay.addEventListener('click', (e) => {
+  if(e.target === overlay && modal.classList.contains('summary-mode')) closeModal();
+});
 
 document.getElementById('fAttachments').addEventListener('change', async (e) => {
   const files = [...e.target.files];

@@ -50,7 +50,7 @@ function safeEqual(left: string, right: string): boolean {
   return difference === 0;
 }
 
-function normalizePeople(value: unknown): Array<{ name: string; position: string }> {
+function normalizePeople(value: unknown): Array<{ name: string; position: string; aliases: string[] }> {
   if (!Array.isArray(value) || value.length < 1 || value.length > 50) {
     throw new Error("ต้องมีผู้รับผิดชอบ 1–50 คน");
   }
@@ -64,7 +64,12 @@ function normalizePeople(value: unknown): Array<{ name: string; position: string
     const key = name.toLocaleLowerCase("th");
     if (seen.has(key)) throw new Error("พบชื่อซ้ำ");
     seen.add(key);
-    return { name, position };
+    const aliases = [...new Set((Array.isArray(record.aliases) ? record.aliases : [])
+      .map((alias) => String(alias).trim()).filter(Boolean))];
+    if (aliases.length > 200 || aliases.some((alias) => alias.length > 200)) {
+      throw new Error("ประวัติชื่อผู้รับผิดชอบไม่ถูกต้อง");
+    }
+    return { name, position, aliases };
   });
 }
 
