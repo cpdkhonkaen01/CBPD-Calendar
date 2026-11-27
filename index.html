@@ -282,6 +282,7 @@
   }
   .view-btn .icon{width:15px; height:15px;}
   .view-btn.active{background:#fff; color:var(--color-primary-dark); box-shadow:0 2px 7px rgba(14,165,126,.14);}
+  .mobile-nav{display:none;}
   .filter-tools{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
   .owner-filter{
     display:flex;
@@ -1231,7 +1232,49 @@
   }
 
   @media (max-width:760px){
-    body{padding-bottom:24px;}
+    body{padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px));}
+    #btnAddTask, .view-switch .view-btn:not([data-view="report"]){display:none;}
+    .mobile-nav{
+      position:fixed;
+      z-index:20;
+      inset:auto 0 0;
+      display:grid;
+      grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);
+      align-items:center;
+      gap:8px;
+      padding:8px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+      background:#fff;
+      border-top:1px solid var(--color-border);
+      box-shadow:0 -5px 24px rgba(6,75,58,.12);
+    }
+    .mobile-nav .view-btn, .mobile-nav .mobile-add{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:3px;
+      min-height:50px;
+      padding:4px;
+      border-radius:12px;
+      font-family:var(--font-body);
+      font-size:13px;
+      line-height:1.25;
+      font-weight:700;
+      text-align:center;
+    }
+    .mobile-nav .view-btn.active{background:#e4f7ef; box-shadow:none;}
+    .mobile-nav .icon{width:21px; height:21px;}
+    .mobile-nav .mobile-add{
+      min-height:58px;
+      border:0;
+      background:#ae3e22;
+      color:#fff;
+      font-size:14px;
+      box-shadow:0 3px 9px rgba(129,44,25,.23);
+      cursor:pointer;
+    }
+    .mobile-nav .mobile-add .icon{width:23px; height:23px; stroke-width:2.5;}
+    .mobile-nav button:focus-visible{outline:2px solid #085f4a; outline-offset:2px;}
     .topbar{
       padding:10px 12px;
       flex-wrap:nowrap;
@@ -1301,8 +1344,8 @@
     .cal-controls{padding:9px 8px; gap:8px;}
     .cal-tools{display:none;}
     .view-filter-bar{padding:8px; gap:8px; align-items:stretch;}
-    .view-switch{width:100%;}
-    .view-btn{flex:1; justify-content:center; padding:6px 8px; font-size:12px;}
+    .view-switch{padding:0; background:#fff;}
+    .view-switch .view-btn{min-height:38px; font-size:12px;}
     .filter-tools{width:100%; gap:6px;}
     .owner-filter{flex:1;}
     .owner-filter select{min-width:0; width:100%;}
@@ -1547,6 +1590,21 @@
     <svg class="icon" viewBox="0 0 24 24"><path d="M12 16v-4M12 8h.01"/><circle cx="12" cy="12" r="9"/></svg>
     <span id="backendStatus">กำลังโหลดข้อมูลจาก Supabase...</span>
   </footer>
+
+  <nav class="mobile-nav" aria-label="เมนูหลักบนมือถือ">
+    <button type="button" class="view-btn active" data-view="calendar" aria-pressed="true">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+      ปฏิทิน
+    </button>
+    <button type="button" class="mobile-add" id="btnMobileAddTask">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      เพิ่มงานใหม่
+    </button>
+    <button type="button" class="view-btn" data-view="list" aria-pressed="false">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r=".8"/><circle cx="3.5" cy="12" r=".8"/><circle cx="3.5" cy="18" r=".8"/></svg>
+      รายการ
+    </button>
+  </nav>
 
   <!-- Modal -->
   <div class="overlay" id="modalOverlay">
@@ -3836,7 +3894,11 @@ function closeModal(){
   selectedTaskId = null;
 }
 
-document.getElementById('btnAddTask').addEventListener('click', () => openModal(null, dstr(viewDate.getFullYear(), viewDate.getMonth(), 13)));
+function openNewTask(){
+  openModal(null, dstr(viewDate.getFullYear(), viewDate.getMonth(), 13));
+}
+document.getElementById('btnAddTask').addEventListener('click', openNewTask);
+document.getElementById('btnMobileAddTask').addEventListener('click', openNewTask);
 document.getElementById('btnClose').addEventListener('click', () => {
   if(modal.classList.contains('summary-mode')) closeModal();
 });
@@ -4030,8 +4092,10 @@ document.getElementById('btnToday').addEventListener('click', () => {
 /* ============ View and filters ============ */
 document.querySelectorAll('.view-btn').forEach(btn => {
   btn.addEventListener('click', () => {
+    const changed = btn.dataset.view !== activeView;
     activeView = btn.dataset.view;
     updateViewVisibility();
+    if(changed && btn.closest('.mobile-nav')) window.scrollTo(0, 0);
   });
 });
 
