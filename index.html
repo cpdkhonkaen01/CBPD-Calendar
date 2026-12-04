@@ -65,14 +65,12 @@
     gap:14px;
   }
   .brand-mark{
-    width:46px;height:46px;
-    background:rgba(255,255,255,0.18);
-    border:1.5px solid rgba(255,255,255,0.5);
-    border-radius:14px;
-    display:flex;align-items:center;justify-content:center;
+    display:block;
+    width:46px; height:46px;
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(3,55,41,.28);
     flex-shrink:0;
   }
-  .brand-mark .icon{width:24px; height:24px; stroke:#fff;}
   .brand-text h1{
     font-family:var(--font-display);
     font-size:19px;
@@ -1290,8 +1288,7 @@
       gap:8px;
     }
     .brand{gap:8px; min-width:0;}
-    .brand-mark{width:34px; height:34px; border-radius:10px;}
-    .brand-mark .icon{width:19px; height:19px;}
+    .brand-mark{width:38px; height:38px; border-radius:10px;}
     .brand-text{min-width:0;}
     .brand-text h1{font-size:14px; white-space:nowrap;}
     .brand-text p{font-size:8.5px; white-space:nowrap;}
@@ -1448,9 +1445,7 @@
 
   <div class="topbar">
     <div class="brand">
-      <div class="brand-mark">
-        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 9h18"/><path d="M8 2v4M16 2v4"/><path d="M8 14l2 2 4-4"/></svg>
-      </div>
+      <img class="brand-mark" src="icons/calendar-192.png?v=3" width="46" height="46" alt="">
       <div class="brand-text">
         <h1>ปฏิทินงาน กลุ่ม กพส.</h1>
         <p>WORK CALENDAR SYSTEM</p>
