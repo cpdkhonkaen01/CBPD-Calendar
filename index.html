@@ -1101,6 +1101,10 @@
   .admin-field label{display:block; margin-bottom:5px; font-size:11px; font-weight:700; color:#4A6B63;}
   .admin-field input,.admin-field select{width:100%; min-height:40px; padding:8px 10px; border:1.5px solid #C9DED8; border-radius:8px; background:#fff; color:var(--color-text); font-family:var(--font-body); font-size:13px; outline:none;}
   .admin-field input:focus,.admin-field select:focus{border-color:#087C5E; box-shadow:0 0 0 3px rgba(14,165,126,.12);}
+  .admin-line-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:12px;}
+  .admin-line-actions{display:flex; flex-wrap:wrap; gap:8px;}
+  .admin-line-actions button{width:auto; padding:8px 12px;}
+  .admin-line-actions button:disabled{opacity:.55; cursor:not-allowed;}
   .admin-delete-button{min-height:40px; border:0; border-radius:8px; background:linear-gradient(135deg,#C84129,#E55E3E); color:#fff; font-family:var(--font-body); font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 4px 10px rgba(210,70,43,.2);}
   .admin-delete-button:disabled{opacity:.58; cursor:wait;}
   .admin-delete-note{margin-top:9px; font-size:10.5px; line-height:1.55; color:#8A5146;}
@@ -1781,6 +1785,30 @@
           <div class="admin-usage-status" id="adminUsageStatus" aria-live="polite"></div>
         </section>
 
+        <section class="admin-section" aria-labelledby="adminLineTitle">
+          <div class="admin-section-head">
+            <div>
+              <h3 class="admin-section-title" id="adminLineTitle">ตั้งค่าแจ้งเตือน LINE</h3>
+              <p class="admin-section-desc">ระบบแจ้งงานของวันถัดไปตามเวลาไทย เวลาส่งจริงอาจคลาดเคลื่อนประมาณ 15 นาที</p>
+            </div>
+          </div>
+          <div class="admin-line-grid">
+            <div class="admin-field">
+              <label for="adminLineTime">เวลาแจ้งเตือน</label>
+              <input id="adminLineTime" type="time" disabled>
+            </div>
+            <div class="admin-field">
+              <label for="adminLineToken">Channel Access Token ใหม่</label>
+              <input id="adminLineToken" type="password" autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="เว้นว่างเพื่อใช้ค่าเดิม" disabled>
+            </div>
+          </div>
+          <div class="admin-line-actions">
+            <button class="admin-add-person" id="btnSaveLine" type="button" disabled>บันทึกการตั้งค่า LINE</button>
+            <button class="admin-add-person" id="btnTestLine" type="button" disabled>ส่งข้อความทดสอบ</button>
+          </div>
+          <p class="admin-usage-status" id="adminLineStatus" role="status"></p>
+        </section>
+
         <section class="admin-section" aria-labelledby="adminPeopleTitle">
           <div class="admin-section-head">
             <div>
@@ -1928,7 +1956,9 @@ async function apiRequest(action, payload = {}){
     redirect:'follow',
   });
   if(!response.ok) throw new Error(`เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ (${response.status})`);
-  const result = await response.json();
+  let result;
+  try{ result = await response.json(); }
+  catch{ throw new Error('ระบบหลังบ้านตอบกลับไม่ถูกต้อง'); }
   if(!result.success) throw new Error(result.message || 'เกิดข้อผิดพลาดจาก Google Apps Script');
   return result;
 }
@@ -2423,6 +2453,69 @@ async function loadAdminUsage(){
   }
 }
 
+const adminLineTime = document.getElementById('adminLineTime');
+const adminLineToken = document.getElementById('adminLineToken');
+const adminLineStatus = document.getElementById('adminLineStatus');
+const btnSaveLine = document.getElementById('btnSaveLine');
+const btnTestLine = document.getElementById('btnTestLine');
+let lineSettings = null;
+let lineRequest = 0;
+
+function updateLineControls(busy){
+  const disabled = busy || !lineSettings;
+  adminLineTime.disabled = adminLineToken.disabled = btnSaveLine.disabled = disabled;
+  btnTestLine.disabled = disabled || !lineSettings?.hasToken;
+}
+
+async function runAdminLineAction(action, options = {}){
+  if(!adminUnlocked || btnSaveLine.disabled && action !== 'line-admin-status') return;
+  const request = ++lineRequest;
+  updateLineControls(true);
+  adminLineStatus.textContent = action === 'line-admin-test' ? 'กำลังส่งข้อความทดสอบ…' : 'กำลังเชื่อมต่อระบบแจ้งเตือน…';
+  try{
+    const result = await apiRequest(action, {password:adminPassword, ...options});
+    if(request !== lineRequest) return;
+    if(action === 'line-admin-test'){
+      adminLineStatus.textContent = 'LINE รับคำขอส่งแล้ว กรุณาตรวจข้อความในปลายทางที่ตั้งไว้';
+      return;
+    }
+    lineSettings = result;
+    adminLineTime.value = result.sendTime;
+    adminLineToken.value = '';
+    const prefix = action === 'line-admin-save' ? 'บันทึกแล้ว · ' : '';
+    adminLineStatus.textContent = prefix + [
+      result.scheduled ? 'ตั้งเวลาส่งแล้ว' : 'ใช้กำหนดการเดิม',
+      result.hasToken ? 'มี Token แล้ว' : 'ยังไม่ได้ตั้ง Token',
+      result.sendMode === 'broadcast' ? 'ส่งถึงผู้ติดตามทั้งหมด' : 'ส่งไปยังปลายทางที่ตั้งไว้',
+    ].join(' · ');
+  }catch(error){
+    if(request === lineRequest) adminLineStatus.textContent = error.message;
+  }finally{
+    if(request === lineRequest) updateLineControls(false);
+  }
+}
+
+btnSaveLine.addEventListener('click', () => {
+  if(!adminLineTime.value){
+    adminLineStatus.textContent = 'กรุณาระบุเวลาแจ้งเตือน';
+    adminLineTime.focus();
+    return;
+  }
+  const channelAccessToken = adminLineToken.value.trim();
+  adminLineToken.value = '';
+  runAdminLineAction('line-admin-save', {sendTime:adminLineTime.value, channelAccessToken});
+});
+
+btnTestLine.addEventListener('click', async () => {
+  const destination = lineSettings?.sendMode === 'broadcast' ? 'ผู้ติดตาม LINE OA ทั้งหมด' : 'ปลายทาง LINE ที่ตั้งไว้';
+  const confirmed = await requestActionDialog({
+    title:'ส่งข้อความทดสอบ LINE',
+    message:`ระบบจะส่งข้อความตัวอย่าง 1 ข้อความถึง${destination}`,
+    confirmLabel:'ส่งทดสอบ',
+  });
+  if(confirmed) runAdminLineAction('line-admin-test');
+});
+
 function openAdminPanel(){
   renderAdminPeople();
   renderAdminTaskTypes();
@@ -2433,9 +2526,16 @@ function openAdminPanel(){
   adminOverlay.classList.add('active');
   adminOverlay.setAttribute('aria-hidden', 'false');
   loadAdminUsage();
+  runAdminLineAction('line-admin-status');
 }
 
 function closeAdminPanel(){
+  lineRequest++;
+  lineSettings = null;
+  adminLineToken.value = '';
+  adminLineTime.value = '';
+  adminLineStatus.textContent = '';
+  updateLineControls(false);
   adminOverlay.classList.remove('active');
   adminOverlay.setAttribute('aria-hidden', 'true');
 }
