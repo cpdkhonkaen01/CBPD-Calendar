@@ -1558,7 +1558,6 @@
             </select>
           </label>
           <span class="result-count" id="resultCount"></span>
-          <button type="button" class="today-btn" id="btnTestWebPush">🔔 ทดสอบ Web Push</button>
           <button type="button" class="today-btn" id="btnInstallCalendar" hidden>ติดตั้งแอป</button>
         </div>
       </div>
@@ -1812,6 +1811,19 @@
             <button class="admin-add-person" id="btnTestLine" type="button" disabled>ส่งข้อความทดสอบ</button>
           </div>
           <p class="admin-usage-status" id="adminLineStatus" role="status"></p>
+        </section>
+
+        <section class="admin-section" aria-labelledby="adminPushTitle">
+          <div class="admin-section-head">
+            <div>
+              <h3 class="admin-section-title" id="adminPushTitle">แจ้งเตือนบนมือถือ</h3>
+              <p class="admin-section-desc">ส่งข้อความทดสอบมายังเครื่องนี้ผ่าน Chrome บน Android</p>
+            </div>
+          </div>
+          <div class="admin-line-actions">
+            <button type="button" class="admin-add-person" id="btnTestWebPush">🔔 ทดสอบ Web Push</button>
+          </div>
+          <p class="admin-usage-status" id="adminPushStatus" role="status"></p>
         </section>
 
         <section class="admin-section" aria-labelledby="adminPeopleTitle">

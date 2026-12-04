@@ -1,4 +1,5 @@
 const testPushButton = document.getElementById('btnTestWebPush');
+const testPushStatus = document.getElementById('adminPushStatus');
 
 function pushBase64Url(value){
   return btoa(String.fromCharCode(...new Uint8Array(value)))
@@ -30,15 +31,17 @@ async function createPushTestRequest(registration){
 }
 
 testPushButton.addEventListener('click', async () => {
+  if(!adminUnlocked) return;
   if(!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)){
-    showToast('กรุณาเปิดเว็บนี้ใน Chrome บน Android เพื่อทดสอบ', 'warn');
+    testPushStatus.textContent = 'กรุณาเปิดเว็บนี้ใน Chrome บน Android เพื่อทดสอบ';
     return;
   }
   testPushButton.disabled = true;
+  testPushStatus.textContent = 'กำลังทดสอบการแจ้งเตือน…';
   try{
     const permission = await Notification.requestPermission();
     if(permission !== 'granted'){
-      showToast('กรุณาอนุญาตการแจ้งเตือนให้เว็บไซต์นี้ใน Chrome', 'warn');
+      testPushStatus.textContent = 'กรุณาอนุญาตการแจ้งเตือนให้เว็บไซต์นี้ใน Chrome';
       return;
     }
     // A separate scope keeps this temporary test subscription independent of any calendar subscription.
@@ -69,9 +72,9 @@ testPushButton.addEventListener('click', async () => {
     });
     const result = await response.json();
     if(!response.ok || !result.success) throw new Error(result.message || 'ส่ง Web Push ทดสอบไม่สำเร็จ');
-    showToast('ส่งแล้ว ลองดูในแถบการแจ้งเตือนของมือถือ', 'ok');
+    testPushStatus.textContent = 'ส่งแล้ว ลองดูในแถบการแจ้งเตือนของมือถือ';
   }catch(error){
-    showToast(error.message || 'ทดสอบ Web Push ไม่สำเร็จ', 'warn');
+    testPushStatus.textContent = error.message || 'ทดสอบ Web Push ไม่สำเร็จ';
   }finally{
     testPushButton.disabled = false;
   }
