@@ -236,6 +236,16 @@
   }
   .today-btn .icon{width:15px; height:15px;}
   #btnInstallCalendar[hidden]{display:none;}
+  #pushDialog{width:min(400px,92vw);margin:auto;padding:22px;border:1px solid #b8ded3;border-radius:16px;color:#173e35;font-family:var(--font-body);box-shadow:0 16px 60px #082d2240}
+  #pushDialog::backdrop{background:#112b2766}
+  #pushDialog h2{font-size:19px;margin-bottom:10px}
+  #pushDialog p,#pushHistory{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+  #pushDialog button{min-height:44px;justify-content:center}
+  #pushDialog button:disabled{opacity:.55}
+  #pushDialog button[hidden]{display:none}
+  #pushStatus{margin:12px 0;padding:10px;background:#edf9f5;border-radius:8px}
+  #pushHistory{max-height:220px;overflow:auto;font-size:12px}
+  #pushHistory p{border-top:1px solid #cbe7de;padding:7px 0}
   .search-box{
     display:flex;align-items:center;gap:7px;
     background:var(--color-bg);
@@ -1137,6 +1147,10 @@
   }
   .admin-logout:hover{background:#FFE7E0; border-color:#D66C54;}
   .admin-logout .icon{width:16px; height:16px;}
+  #webReminders{position:fixed;z-index:350;right:12px;top:calc(12px + env(safe-area-inset-top));width:min(380px,100% - 24px);max-height:48vh;overflow:auto;border-radius:14px;box-shadow:0 8px 26px #173d3833}
+  #webReminders article{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border:1px solid #b8ded3;border-left:5px solid #087c5e;color:#163c33;overflow-wrap:anywhere}
+  #webReminders strong{display:block;color:#087c5e;font-size:14px}
+  #webReminders button{margin-left:auto;flex:none;background:#e4f6f1;border:0;border-radius:10px;color:#075844;font:inherit;min-width:48px;min-height:44px;cursor:pointer}
   .toast{
     position:fixed;
     bottom:22px; left:50%;
@@ -1554,6 +1568,7 @@
             </select>
           </label>
           <span class="result-count" id="resultCount"></span>
+          <button type="button" class="today-btn" id="pushOpen" aria-haspopup="dialog">🔔 แจ้งเตือน</button>
           <button type="button" class="today-btn" id="btnInstallCalendar" hidden>ติดตั้งแอป</button>
         </div>
       </div>
@@ -1809,17 +1824,48 @@
           <p class="admin-usage-status" id="adminLineStatus" role="status"></p>
         </section>
 
-        <section class="admin-section" aria-labelledby="adminPushTitle">
-          <div class="admin-section-head">
-            <div>
-              <h3 class="admin-section-title" id="adminPushTitle">แจ้งเตือนบนมือถือ</h3>
-              <p class="admin-section-desc">ส่งข้อความทดสอบมายังเครื่องนี้ผ่าน Chrome บน Android</p>
+        <section class="admin-section" aria-labelledby="webReminderTitle">
+          <div>
+            <h3 class="admin-section-title" id="webReminderTitle">เวลาแจ้งเตือนนัดหมาย</h3>
+            <p class="admin-section-desc">ใช้เวลาเดียวกันทั้งบนหน้าเว็บและเครื่องที่เปิดรับแจ้งเตือน คิดตามเวลาไทย ยกเว้นงานเต็มวัน</p>
+          </div>
+          <div class="admin-line-grid" style="margin:12px 0">
+            <div class="admin-field">
+              <label for="reminderPreset">เตือนก่อนเริ่มงาน</label>
+              <select id="reminderPreset" disabled>
+                <option value="off">ปิดการแจ้งเตือน</option>
+                <option value="0">เมื่อถึงเวลาเริ่มงาน</option>
+                <option value="5">5 นาที</option>
+                <option value="10">10 นาที</option>
+                <option value="15">15 นาที</option>
+                <option value="30">30 นาที</option>
+                <option value="60">1 ชั่วโมง</option>
+                <option value="custom">กำหนดเอง</option>
+              </select>
+            </div>
+            <div class="admin-field" id="customReminderField" hidden>
+              <label for="reminderMinutes">เตือนล่วงหน้า (1–1,440 นาที)</label>
+              <input id="reminderMinutes" form="webReminderForm" type="number" inputmode="numeric" min="1" max="1440" step="1" value="30" required>
             </div>
           </div>
           <div class="admin-line-actions">
-            <button type="button" class="admin-add-person" id="btnTestWebPush">🔔 ทดสอบ Web Push</button>
+            <button type="button" class="admin-add-person" id="saveReminder" disabled>บันทึกเวลาเตือน</button>
+          </div>
+          <p class="admin-usage-status" id="reminderStatus" role="status"></p>
+        </section>
+
+        <section class="admin-section" aria-labelledby="adminPushTitle">
+          <div class="admin-section-head">
+            <div>
+              <h3 class="admin-section-title" id="adminPushTitle">ประวัติการส่งแจ้งเตือนไปยังอุปกรณ์</h3>
+              <p class="admin-section-desc">แสดง 25 รายการล่าสุด แยกตามอุปกรณ์ สถานะส่งแล้วหมายถึงบริการรับข้อความแล้ว ยังไม่ยืนยันว่าผู้ใช้เปิดอ่าน</p>
+            </div>
+          </div>
+          <div class="admin-line-actions">
+            <button type="button" class="admin-add-person" id="refreshPushReport">รีเฟรชประวัติ</button>
           </div>
           <p class="admin-usage-status" id="adminPushStatus" role="status"></p>
+          <div id="pushHistory"></div>
         </section>
 
         <section class="admin-section" aria-labelledby="adminPeopleTitle">
@@ -1916,6 +1962,18 @@
     </form>
   </div>
 
+<dialog id="pushDialog" aria-labelledby="pushHeading">
+  <h2 id="pushHeading">แจ้งเตือนบนเครื่องนี้</h2>
+  <p>รับแจ้งเตือนทุกนัดที่ระบุเวลา แม้ปิดหน้าปฏิทิน ชื่องานและสถานที่อาจปรากฏบนหน้าจอล็อก</p>
+  <p id="pushStatus" role="status"></p>
+  <div class="admin-line-actions">
+    <button type="button" class="today-btn" id="pushToggle" hidden>เปิดรับแจ้งเตือน</button>
+    <button type="button" class="today-btn" id="pushTest" hidden>ทดสอบ</button>
+    <button type="button" class="today-btn" id="pushClose">ปิดหน้าต่าง</button>
+  </div>
+</dialog>
+<form id="webReminderForm"></form>
+<aside id="webReminders" aria-label="แจ้งเตือนนัดหมาย" aria-live="polite"></aside>
 <script>
 /* ============ Supabase data + Google Apps Script secure write/LINE API ============ */
 const SUPABASE_URL = 'https://laemdvxpjyhbayexpjpy.supabase.co';
@@ -2530,6 +2588,8 @@ btnTestLine.addEventListener('click', async () => {
 });
 
 function openAdminPanel(){
+  loadPushReport();
+  webReminderController.open();
   renderAdminPeople();
   renderAdminTaskTypes();
   adminDeleteYear.value = viewDate.getFullYear() + 543;
@@ -4175,6 +4235,7 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
     }else{
       mockTasks.push(result.task);
     }
+    webReminderController.refresh();
     setBackendStatus('บันทึกข้อมูลลง Supabase เรียบร้อย');
     showToast(isEditing ? 'บันทึกการแก้ไขเรียบร้อย' : 'เพิ่มงานใหม่เรียบร้อย', 'ok');
 
@@ -4221,6 +4282,7 @@ document.getElementById('btnDelete').addEventListener('click', async () => {
       throw new Error('ยังไม่ได้เชื่อมต่อ Google Apps Script จึงไม่สามารถลบงานได้');
     }
     mockTasks = mockTasks.filter(t => t.id !== editingId);
+    webReminderController.refresh();
     showToast(isBackendConfigured() ? 'ลบงานออกจาก Supabase แล้ว' : 'ลบงานเรียบร้อย (โหมดตัวอย่าง)', 'ok');
     closeModal();
     populateOwnerFilter();
@@ -4306,6 +4368,12 @@ function showToast(msg, type){
 }
 
 async function initializeApp(){
+  const params = new URLSearchParams(location.search);
+  const appointment = params.get('appointment');
+  const date = params.get('date');
+  if(appointment && /^20\d\d-(0[1-9]|1[0-2])-\d\d$/.test(date)){
+    viewDate = new Date(Number(date.slice(0,4)), Number(date.slice(5,7))-1, 1);
+  }
   loadCachedResponsiblePeople();
   loadCachedTaskTypes();
   populateOwnerOptions();
@@ -4320,11 +4388,20 @@ async function initializeApp(){
     showToast('ใช้รายชื่อสำรอง เนื่องจากโหลดรายชื่อส่วนกลางไม่สำเร็จ', 'warn');
   }
   await loadTasksFromBackend();
+  if(appointment){
+    const task = mockTasks.find(item => item.id === appointment);
+    if(task) showTaskSummary(task);
+    else showToast('ไม่พบนัดหมายนี้ในปฏิทิน', 'warn');
+    params.delete('appointment');
+    params.delete('date');
+    history.replaceState(null,'',location.pathname + (params.size ? '?' + params : '') + location.hash);
+  }
 }
 
 initializeApp();
 </script>
-<script src="/push-test.js" defer></script>
+<script src="./web-reminders.js" defer></script>
+<script src="/calendar-push.js" defer></script>
 <script src="/install-app.js" defer></script>
 </body>
 </html>

@@ -241,6 +241,29 @@ Deno.serve(async (request: Request) => {
   const { supabaseUrl, serviceRoleKey } = config;
 
   try {
+    if (body.action === "push-report") {
+      const [devices, history] = await Promise.all([
+        fetch(`${supabaseUrl}/rest/v1/calendar_push_devices?select=id`, {
+          method: "HEAD", headers: serviceHeaders(serviceRoleKey, { Prefer: "count=exact" }),
+        }),
+        fetch(`${supabaseUrl}/rest/v1/calendar_push_log?select=title,attempted_at,status,attempts&order=attempted_at.desc&limit=25`, {
+          headers: serviceHeaders(serviceRoleKey),
+        }),
+      ]);
+      if (!devices.ok || !history.ok) throw new Error("โหลดประวัติแจ้งเตือนไม่สำเร็จ");
+      const count = Number(devices.headers.get("content-range")?.split("/")[1]);
+      return jsonResponse(origin, 200, { success: true, count, history: await history.json() });
+    }
+
+    if (body.action === "save-web-reminder") {
+      const minutes = body.minutes;
+      if (minutes !== null && (typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440)) {
+        return jsonResponse(origin, 400, { success: false, message: "กรุณาระบุจำนวนเต็มตั้งแต่ 0 ถึง 1,440 นาที" });
+      }
+      await saveSetting(supabaseUrl, serviceRoleKey, "web_reminder", [minutes]);
+      return jsonResponse(origin, 200, { success: true, minutes });
+    }
+
     if (body.action === "save") {
       const people = normalizePeople(body.people);
       await saveSetting(supabaseUrl, serviceRoleKey, "responsible_people", people);

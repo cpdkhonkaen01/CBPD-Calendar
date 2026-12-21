@@ -1,3 +1,24 @@
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data?.json() || {}; } catch {}
+  event.waitUntil(self.registration.showNotification(data.title || 'ปฏิทินงาน กพส.', {
+    body:data.body || 'แตะเพื่อเปิดปฏิทิน', tag:data.tag || 'calendar',
+    icon:'/icons/calendar-192.png', data:{task:data.task, date:data.date}
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const {task,date} = event.notification.data || {};
+  const url = new URL('/', self.location.origin);
+  if(task && date){
+    url.searchParams.set('appointment', task);
+    url.searchParams.set('date', date);
+  }
+  event.waitUntil(self.clients.openWindow(url.href));
+});
+
 self.addEventListener('fetch', event => {
   if(event.request.mode !== 'navigate' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(fetch(event.request).catch(() => new Response(`<!doctype html>
