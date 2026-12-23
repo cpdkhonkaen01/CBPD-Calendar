@@ -4064,7 +4064,7 @@ function drawTaskConfirmation(task){
   const logo = document.getElementById('calendarBrandMark');
   const hasLogo = logo.complete && logo.naturalWidth > 0;
   const logoSize = 64;
-  const logoX = 830 - logoSize;
+  const logoX = 70;
   const logoY = 48;
   const headerHeight = 112 + titleLines.length * 64;
   const bodyHeight = rows.reduce((height, {lines}) => height + 54 + lines.length * 44, 0);
@@ -4074,7 +4074,7 @@ function drawTaskConfirmation(task){
   ctx.fillRect(0, 0, width, canvas.height);
   reportBox(ctx, 28, 28, 844, canvas.height - 56, '#FFFFFF', 24);
   reportBox(ctx, 28, 28, 844, headerHeight, '#CFEFE3', 24);
-  reportText(ctx, 'ปฏิทินงาน กลุ่ม กพส.', 70, 86, 25, '#075B47', 600);
+  reportText(ctx, 'ปฏิทินงาน กลุ่ม กพส.', hasLogo ? logoX + logoSize + 16 : logoX, 86, 25, '#075B47', 600);
   if(hasLogo){
     // Trim the outer white margin without affecting the white artwork inside the icon.
     const inset = logo.naturalWidth * 0.03;
@@ -4087,7 +4087,7 @@ function drawTaskConfirmation(task){
     ctx.restore();
   }
   ctx.textAlign = 'right';
-  reportText(ctx, 'ลงนัดหมายแล้ว', hasLogo ? logoX - 16 : 830, 86, 25, '#075B47', 600);
+  reportText(ctx, 'ลงนัดหมายแล้ว', 830, 86, 25, '#075B47', 600);
   ctx.textAlign = 'left';
   titleLines.forEach((line, index) => reportText(ctx, line, 70, 164 + index * 64, 46, '#000000', 600));
   let y = headerHeight + 81;
