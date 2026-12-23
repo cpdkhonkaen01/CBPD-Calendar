@@ -4068,12 +4068,15 @@ function drawTaskConfirmation(task){
   ctx.fillStyle = '#E8F6F0';
   ctx.fillRect(0, 0, width, canvas.height);
   reportBox(ctx, 28, 28, 844, canvas.height - 56, '#FFFFFF', 24);
-  reportBox(ctx, 28, 28, 844, headerHeight, '#075B47', 24);
-  reportText(ctx, 'ปฏิทินงาน กลุ่ม กพส.', 70, 86, 25, '#C2EFDF', 600);
-  titleLines.forEach((line, index) => reportText(ctx, line, 70, 154 + index * 64, 46, '#FFFFFF', 600));
+  reportBox(ctx, 28, 28, 844, headerHeight, '#CFEFE3', 24);
+  reportText(ctx, 'ปฏิทินงาน กลุ่ม กพส.', 70, 86, 25, '#075B47', 600);
+  ctx.textAlign = 'right';
+  reportText(ctx, 'ลงนัดหมายแล้ว', 830, 86, 25, '#075B47', 600);
+  ctx.textAlign = 'left';
+  titleLines.forEach((line, index) => reportText(ctx, line, 70, 154 + index * 64, 46, '#000000', 600));
   let y = headerHeight + 81;
   for(const {label, lines} of rows){
-    reportText(ctx, label, 70, y, 23, '#41695E', 600);
+    reportText(ctx, label, 70, y, 23, '#000000', 600);
     y += 40;
     for(const line of lines){
       reportText(ctx, line, 70, y, 32, '#123D32', 600);
