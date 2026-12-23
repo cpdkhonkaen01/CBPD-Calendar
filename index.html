@@ -4040,7 +4040,7 @@ function showTaskSummary(task){
   modal.scrollTop = 0;
 }
 
-function createTaskConfirmationImage(task){
+function drawTaskConfirmation(task){
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const width = 900;
@@ -4081,19 +4081,41 @@ function createTaskConfirmationImage(task){
     }
     y += 14;
   }
+  return canvas;
+}
+
+function createTaskConfirmationImage(canvas, date){
   // Encode synchronously so Web Share can open within the same user gesture.
   const jpeg = canvas.toDataURL('image/jpeg', 0.92);
   if(!jpeg.startsWith('data:image/jpeg;base64,')) throw new Error('JPEG encoding failed');
   const bytes = Uint8Array.from(atob(jpeg.split(',')[1]), char => char.charCodeAt(0));
-  return new File([bytes], `ใบนัดหมาย-${task.date}.jpg`, {type:'image/jpeg'});
+  return new File([bytes], `ใบนัดหมาย-${date}.jpg`, {type:'image/jpeg'});
 }
+
+const isWindowsDesktop = navigator.userAgentData?.platform === 'Windows' || /\bWindows NT\b/.test(navigator.userAgent);
+const canCopyTaskImage = isWindowsDesktop && typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
 
 async function exportTaskConfirmation(share){
   const task = mockTasks.find(item => item.id === selectedTaskId);
   if(!task) return;
   try{
-    const image = createTaskConfirmationImage(task);
-    if(share){
+    const canvas = drawTaskConfirmation(task);
+    if(share && canCopyTaskImage){
+      try{
+        const png = new Promise((resolve, reject) => canvas.toBlob(blob => {
+          if(blob) resolve(blob);
+          else reject(new Error('PNG encoding failed'));
+        }, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+        showToast('คัดลอกรูปแล้ว เปิดแชต LINE แล้วกด Ctrl+V เพื่อวางรูป');
+        return;
+      }catch(error){
+        console.warn('Could not copy appointment image', error);
+      }
+    }
+
+    const image = createTaskConfirmationImage(canvas, task.date);
+    if(share && !isWindowsDesktop){
       const data = {files:[image]};
       try{
         if(navigator.share && navigator.canShare?.(data)){
@@ -4114,6 +4136,9 @@ async function exportTaskConfirmation(share){
 
 document.getElementById('btnSaveTaskImage').addEventListener('click', () => exportTaskConfirmation(false));
 const shareTaskImageButton = document.getElementById('btnShareTaskImage');
+if(isWindowsDesktop){
+  shareTaskImageButton.textContent = canCopyTaskImage ? 'คัดลอกรูปสำหรับ LINE' : 'ดาวน์โหลดรูปสำหรับ LINE';
+}
 shareTaskImageButton.addEventListener('click', async () => {
   shareTaskImageButton.disabled = true;
   try{
