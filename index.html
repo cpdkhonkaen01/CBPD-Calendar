@@ -1474,7 +1474,7 @@
 
   <div class="topbar">
     <div class="brand">
-      <img class="brand-mark" src="icons/calendar-192.png?v=3" width="46" height="46" alt="">
+      <img class="brand-mark" id="calendarBrandMark" src="icons/calendar-192.png?v=3" width="46" height="46" alt="">
       <div class="brand-text">
         <h1>ปฏิทินงาน กลุ่ม กพส.</h1>
         <p>WORK CALENDAR SYSTEM</p>
@@ -4061,7 +4061,12 @@ function drawTaskConfirmation(task){
   };
   const titleLines = wrapped(task.title, 46, 600, 6);
   const rows = fields.map(([label, value, limit = 6]) => ({label, lines:wrapped(value, 32, 600, limit)}));
-  const headerHeight = 102 + titleLines.length * 64;
+  const logo = document.getElementById('calendarBrandMark');
+  const hasLogo = logo.complete && logo.naturalWidth > 0;
+  const logoSize = 64;
+  const logoX = 830 - logoSize;
+  const logoY = 48;
+  const headerHeight = 112 + titleLines.length * 64;
   const bodyHeight = rows.reduce((height, {lines}) => height + 54 + lines.length * 44, 0);
   canvas.width = width;
   canvas.height = 100 + headerHeight + bodyHeight;
@@ -4070,10 +4075,21 @@ function drawTaskConfirmation(task){
   reportBox(ctx, 28, 28, 844, canvas.height - 56, '#FFFFFF', 24);
   reportBox(ctx, 28, 28, 844, headerHeight, '#CFEFE3', 24);
   reportText(ctx, 'ปฏิทินงาน กลุ่ม กพส.', 70, 86, 25, '#075B47', 600);
+  if(hasLogo){
+    // Trim the outer white margin without affecting the white artwork inside the icon.
+    const inset = logo.naturalWidth * 0.03;
+    const sourceSize = logo.naturalWidth - 2 * inset;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(logoX, logoY, logoSize, logoSize, 19);
+    ctx.clip();
+    ctx.drawImage(logo, inset, inset, sourceSize, sourceSize, logoX, logoY, logoSize, logoSize);
+    ctx.restore();
+  }
   ctx.textAlign = 'right';
-  reportText(ctx, 'ลงนัดหมายแล้ว', 830, 86, 25, '#075B47', 600);
+  reportText(ctx, 'ลงนัดหมายแล้ว', hasLogo ? logoX - 16 : 830, 86, 25, '#075B47', 600);
   ctx.textAlign = 'left';
-  titleLines.forEach((line, index) => reportText(ctx, line, 70, 154 + index * 64, 46, '#000000', 600));
+  titleLines.forEach((line, index) => reportText(ctx, line, 70, 164 + index * 64, 46, '#000000', 600));
   let y = headerHeight + 81;
   for(const {label, lines} of rows){
     reportText(ctx, label, 70, y, 23, '#000000', 600);
