@@ -784,6 +784,8 @@
   #btnSaveTaskImage:hover{background:#13469F;}
   #btnShareTaskImage{background:#08754C; color:#fff;}
   #btnShareTaskImage:hover{background:#065F3D;}
+  #shareHelp{margin-top:10px; text-align:center; font-size:14px; color:#214D43;}
+  #shareHelp button{font:inherit; color:#1755C1; text-decoration:underline; border:none; background:none; cursor:pointer; padding:6px;}
   .summary-hero{
     background:linear-gradient(135deg,#E8FBF3,#F8FFFC);
     border:1px solid var(--color-border);
@@ -1700,6 +1702,10 @@
         <div class="summary-share-actions">
           <button type="button" class="btn" id="btnSaveTaskImage">เซฟรูป JPG</button>
           <button type="button" class="btn" id="btnShareTaskImage">แชร์รูปไป LINE</button>
+        </div>
+        <div id="shareHelp" hidden>
+          <span role="status" id="shareHint"></span>
+          <button type="button" id="copyForLine">คัดลอกรูป</button>
         </div>
       </section>
 
@@ -4015,7 +4021,9 @@ function showTaskSummary(task){
   document.getElementById('modalIcon').innerHTML = ICONS.done;
   document.getElementById('summaryTitle').textContent = task.title;
   const cleanDescription = cleanDescriptionText(task.desc);
-  document.getElementById('summaryDesc').textContent = cleanDescription || 'ไม่มีรายละเอียดเพิ่มเติม';
+  document.getElementById('summaryDesc').textContent = cleanDescription;
+  summaryView.querySelector('.summary-desc-box').hidden = !cleanDescription;
+  shareHelp.hidden = true;
   const endDate = task.endDate || task.date;
   document.getElementById('summaryDate').textContent = formatThaiDateRange(task.date, endDate);
   document.getElementById('summaryTime').textContent = isAllDayTask(task)
@@ -4052,7 +4060,7 @@ function drawTaskConfirmation(task){
     ['สถานที่', summaryText('summaryLocation')],
     ['รายละเอียด', summaryText('summaryDesc'), 48],
     ['ผู้รับผิดชอบ', getTaskOwners(task).join(' · ') || 'ไม่ระบุ'],
-  ];
+  ].filter(([, value]) => value.trim());
   const wrapped = (value, size, weight, limit) => {
     ctx.font = `${weight} ${size}px Sarabun, sans-serif`;
     const lines = value.split('\n').flatMap(line => line.trim() ? wrapReportTitle(ctx, line, textWidth) : ['']);
@@ -4112,6 +4120,29 @@ function createTaskConfirmationImage(canvas, date){
   return new File([bytes], `ใบนัดหมาย-${date}.jpg`, {type:'image/jpeg'});
 }
 
+const shareHelp = document.getElementById('shareHelp');
+const shareHint = document.getElementById('shareHint');
+const copyForLine = document.getElementById('copyForLine');
+const isWindows = navigator.userAgentData?.platform === 'Windows' || /Windows NT/.test(navigator.userAgent);
+
+copyForLine.addEventListener('click', async () => {
+  const task = mockTasks.find(item => item.id === selectedTaskId);
+  if(!task) return;
+  copyForLine.disabled = true;
+  try{
+    const canvas = drawTaskConfirmation(task);
+    const png = new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png');
+    });
+    await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+    if(task.id === selectedTaskId) shareHint.textContent = 'คัดลอกแล้ว เปิดแชต LINE แล้วกด Ctrl+V เพื่อวางรูป';
+  }catch{
+    if(task.id === selectedTaskId) shareHint.textContent = 'คัดลอกไม่ได้ กดเซฟรูป JPG แล้วแนบไฟล์ในแชต LINE';
+  }finally{
+    copyForLine.disabled = false;
+  }
+});
+
 async function exportTaskConfirmation(share){
   const task = mockTasks.find(item => item.id === selectedTaskId);
   if(!task) return;
@@ -4122,6 +4153,13 @@ async function exportTaskConfirmation(share){
       const data = {files:[image]};
       try{
         if(navigator.share && navigator.canShare?.(data)){
+          if(isWindows){
+            copyForLine.hidden = !navigator.clipboard?.write || typeof ClipboardItem !== 'function';
+            shareHint.textContent = copyForLine.hidden
+              ? 'ถ้า LINE ไม่เปิด กดเซฟรูป JPG แล้วแนบไฟล์ในแชต'
+              : 'ถ้า LINE ไม่เปิด ให้คัดลอกรูปแล้วกด Ctrl+V ในแชต';
+            shareHelp.hidden = false;
+          }
           await navigator.share(data);
           return;
         }
