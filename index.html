@@ -782,11 +782,8 @@
   .summary-share-actions .btn:disabled{opacity:.65; cursor:wait;}
   #btnSaveTaskImage{background:#1755C1; color:#fff;}
   #btnSaveTaskImage:hover{background:#13469F;}
-  #btnShareTaskImage, #shareTaskLine{background:#08754C; color:#fff; text-decoration:none;}
-  #btnShareTaskImage:hover, #shareTaskLine:hover{background:#065F3D;}
-  #shareTaskLine[hidden]{display:none;}
-  #btnShareTaskImage.desktop{background:#36536C;}
-  #btnShareTaskImage.desktop:hover{background:#253E54;}
+  #btnShareTaskImage{background:#08754C; color:#fff;}
+  #btnShareTaskImage:hover{background:#065F3D;}
   .summary-hero{
     background:linear-gradient(135deg,#E8FBF3,#F8FFFC);
     border:1px solid var(--color-border);
@@ -1703,7 +1700,6 @@
         <div class="summary-share-actions">
           <button type="button" class="btn" id="btnSaveTaskImage">เซฟรูป JPG</button>
           <button type="button" class="btn" id="btnShareTaskImage">แชร์รูปไป LINE</button>
-          <a class="btn" id="shareTaskLine" target="_blank" rel="noopener noreferrer" hidden>แชร์นัดผ่าน LINE</a>
         </div>
       </section>
 
@@ -4033,21 +4029,6 @@ function showTaskSummary(task){
       }).join('\n')
     : 'ไม่ระบุ';
   document.getElementById('summaryLocation').textContent = task.location || 'ไม่ระบุ';
-  if(isDesktop){
-    const appointment = new URL(location.pathname, location.origin);
-    appointment.searchParams.set('appointment', task.id);
-    appointment.searchParams.set('date', task.date);
-    const line = new URL('https://social-plugins.line.me/lineit/share');
-    line.searchParams.set('url', appointment.href);
-    line.searchParams.set('text', [
-      'ลงนัดหมายแล้ว',
-      task.title,
-      document.getElementById('summaryDate').textContent,
-      document.getElementById('summaryTime').textContent,
-      task.location,
-    ].filter(Boolean).join('\n'));
-    document.getElementById('shareTaskLine').href = line.href;
-  }
   renderSummaryAttachments(task.attachments || []);
 
   const typeBadge = document.getElementById('summaryType');
@@ -4131,9 +4112,6 @@ function createTaskConfirmationImage(canvas, date){
   return new File([bytes], `ใบนัดหมาย-${date}.jpg`, {type:'image/jpeg'});
 }
 
-const isDesktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-  && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
 async function exportTaskConfirmation(share){
   const task = mockTasks.find(item => item.id === selectedTaskId);
   if(!task) return;
@@ -4161,12 +4139,6 @@ async function exportTaskConfirmation(share){
 
 document.getElementById('btnSaveTaskImage').addEventListener('click', () => exportTaskConfirmation(false));
 const shareTaskImageButton = document.getElementById('btnShareTaskImage');
-if(isDesktop){
-  document.getElementById('shareTaskLine').hidden = false;
-  shareTaskImageButton.textContent = 'แชร์รูป JPG';
-  shareTaskImageButton.classList.add('desktop');
-  if(!navigator.share || !navigator.canShare) shareTaskImageButton.style.display = 'none';
-}
 shareTaskImageButton.addEventListener('click', async () => {
   shareTaskImageButton.disabled = true;
   try{
