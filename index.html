@@ -4059,7 +4059,6 @@ function drawTaskConfirmation(task){
     ['เวลา', summaryText('summaryTime')],
     ['สถานที่', summaryText('summaryLocation')],
     ['รายละเอียด', summaryText('summaryDesc'), 48],
-    ['ผู้รับผิดชอบ', getTaskOwners(task).join(' · ') || 'ไม่ระบุ'],
   ].filter(([, value]) => value.trim());
   const wrapped = (value, size, weight, limit) => {
     ctx.font = `${weight} ${size}px Sarabun, sans-serif`;
@@ -4070,6 +4069,19 @@ function drawTaskConfirmation(task){
   const titleFontSize = 40;
   const titleLines = wrapped(task.title, titleFontSize, 600, 6);
   const rows = fields.map(([label, value, limit = 6]) => ({label, lines:wrapped(value, 32, 600, limit)}));
+  const owners = getTaskOwners(task);
+  const ownerLines = [];
+  ctx.font = '600 32px Sarabun, sans-serif';
+  for(let i = 0; i < owners.length; i += 2){
+    const pair = owners.slice(i, i + 2);
+    const line = pair.join(' · ');
+    if(ctx.measureText(line).width <= textWidth){
+      ownerLines.push(line);
+    }else{
+      for(const name of pair) ownerLines.push(...wrapReportTitle(ctx, name, textWidth));
+    }
+  }
+  rows.push({label:'ผู้รับผิดชอบ', lines:ownerLines.length ? ownerLines : ['ไม่ระบุ']});
   const logo = document.getElementById('calendarBrandMark');
   const hasLogo = logo.complete && logo.naturalWidth > 0;
   const logoSize = 64;
