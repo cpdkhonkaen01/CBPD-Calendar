@@ -772,6 +772,19 @@
   .btn-danger{background:#FFF1ED; color:#D94E2D; border:1px solid #FFD2C7; font-size:13px;}
   .modal-action-main{display:flex; gap:8px; margin-left:auto;}
   .summary-view{display:none;}
+  .summary-saved{
+    margin:0 58px 10px 0;
+    color:#08775B;
+    font-weight:700;
+  }
+  .summary-share-actions{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin:0 0 14px;
+  }
+  .summary-share-actions .btn{flex:1 1 auto; justify-content:center; min-height:44px; padding:8px 12px;}
+  .summary-share-actions .btn:disabled{opacity:.65; cursor:wait;}
   .summary-hero{
     background:linear-gradient(135deg,#E8FBF3,#F8FFFC);
     border:1px solid var(--color-border);
@@ -1642,11 +1655,16 @@
         <button class="close-btn" id="btnClose"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
       <section class="summary-view" id="summaryView" aria-label="สรุปรายละเอียดงาน">
+        <p class="summary-saved" id="summarySaved" hidden>บันทึกนัดหมายแล้ว</p>
         <div class="summary-hero">
           <h3 class="summary-title" id="summaryTitle"></h3>
           <div class="summary-badges">
             <span class="summary-badge type" id="summaryType"></span>
           </div>
+        </div>
+        <div class="summary-share-actions">
+          <button type="button" class="btn btn-ghost" id="btnSaveTaskImage">เซฟรูป JPG</button>
+          <button type="button" class="btn btn-primary" id="btnShareTaskImage">แชร์รูปไป LINE</button>
         </div>
         <div class="summary-grid">
           <div class="summary-item inline-row">
@@ -3986,13 +4004,14 @@ function renderSummaryAttachments(attachments = []){
   });
 }
 
-function showTaskSummary(task){
+function showTaskSummary(task, justSaved = false){
   if(!task) return;
   selectedTaskId = task.id;
   editingId = null;
   modal.classList.add('summary-mode');
   summaryView.style.display = 'block';
   taskForm.style.display = 'none';
+  document.getElementById('summarySaved').hidden = !justSaved;
   document.getElementById('modalTitle').textContent = 'สรุปงาน';
   document.getElementById('modalIcon').innerHTML = ICONS.done;
   document.getElementById('summaryTitle').textContent = task.title;
@@ -4019,7 +4038,92 @@ function showTaskSummary(task){
   typeBadge.style.background = getTaskTypeColor(task.type);
   typeBadge.style.color = '#fff';
   overlay.classList.add('active');
+  modal.scrollTop = 0;
 }
+
+function createTaskConfirmationImage(task){
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const width = 900;
+  const textWidth = 760;
+  const summaryText = id => document.getElementById(id).textContent;
+  const fields = [
+    ['วันที่', summaryText('summaryDate')],
+    ['เวลา', summaryText('summaryTime')],
+    ['ประเภทงาน', summaryText('summaryType')],
+    ['สถานที่', summaryText('summaryLocation')],
+    ['ผู้รับผิดชอบ', getTaskOwners(task).join(' · ') || 'ไม่ระบุ'],
+  ];
+  const wrapped = (value, size, weight, limit) => {
+    ctx.font = `${weight} ${size}px Sarabun, sans-serif`;
+    const lines = wrapReportTitle(ctx, value, textWidth);
+    if(lines.length <= limit) return lines;
+    return [...lines.slice(0, limit - 1), reportTruncate(ctx, `${lines[limit - 1]}…`, textWidth)];
+  };
+  const titleLines = wrapped(task.title, 46, 600, 6);
+  const rows = fields.map(([label, value]) => ({label, lines:wrapped(value, 32, 600, 6)}));
+  const headerHeight = 153 + titleLines.length * 64;
+  const bodyHeight = rows.reduce((height, {lines}) => height + 54 + lines.length * 44, 0);
+  canvas.width = width;
+  canvas.height = 100 + headerHeight + bodyHeight;
+  ctx.fillStyle = '#E8F6F0';
+  ctx.fillRect(0, 0, width, canvas.height);
+  reportBox(ctx, 28, 28, 844, canvas.height - 56, '#FFFFFF', 24);
+  reportBox(ctx, 28, 28, 844, headerHeight, '#075B47', 24);
+  reportText(ctx, 'ปฏิทินงาน กลุ่ม กพส.', 70, 86, 25, '#C2EFDF', 600);
+  reportText(ctx, 'บันทึกนัดหมายแล้ว', 70, 135, 34, '#C2EFDF', 600);
+  titleLines.forEach((line, index) => reportText(ctx, line, 70, 205 + index * 64, 46, '#FFFFFF', 600));
+  let y = headerHeight + 81;
+  for(const {label, lines} of rows){
+    reportText(ctx, label, 70, y, 23, '#41695E', 600);
+    y += 40;
+    for(const line of lines){
+      reportText(ctx, line, 70, y, 32, '#123D32', 600);
+      y += 44;
+    }
+    y += 14;
+  }
+  // Encode synchronously so Web Share can open within the same user gesture.
+  const jpeg = canvas.toDataURL('image/jpeg', 0.92);
+  if(!jpeg.startsWith('data:image/jpeg;base64,')) throw new Error('JPEG encoding failed');
+  const bytes = Uint8Array.from(atob(jpeg.split(',')[1]), char => char.charCodeAt(0));
+  return new File([bytes], `ใบนัดหมาย-${task.date}.jpg`, {type:'image/jpeg'});
+}
+
+async function exportTaskConfirmation(share){
+  const task = mockTasks.find(item => item.id === selectedTaskId);
+  if(!task) return;
+  try{
+    const image = createTaskConfirmationImage(task);
+    if(share){
+      const data = {files:[image]};
+      try{
+        if(navigator.share && navigator.canShare?.(data)){
+          await navigator.share(data);
+          return;
+        }
+      }catch(error){
+        if(error.name === 'AbortError') return;
+      }
+    }
+    downloadReport(image, image.name);
+    if(share) showToast('นำไฟล์ JPG ที่ดาวน์โหลดไปแนบในแชต LINE ได้เลย');
+  }catch(error){
+    console.error(error);
+    showToast('เซฟรูปใบนัดหมายไม่สำเร็จ กรุณาลองอีกครั้ง', 'warn');
+  }
+}
+
+document.getElementById('btnSaveTaskImage').addEventListener('click', () => exportTaskConfirmation(false));
+const shareTaskImageButton = document.getElementById('btnShareTaskImage');
+shareTaskImageButton.addEventListener('click', async () => {
+  shareTaskImageButton.disabled = true;
+  try{
+    await exportTaskConfirmation(true);
+  }finally{
+    shareTaskImageButton.disabled = false;
+  }
+});
 
 const titleField = document.getElementById('fTitle');
 
@@ -4229,6 +4333,7 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
     const isEditing = Boolean(editingId);
     if(isEditing) data.id = editingId;
     const result = await apiRequest(isEditing ? 'update' : 'create', {task:data});
+    uploadedAttachments = [];
     if(isEditing){
       const idx = mockTasks.findIndex(t => t.id === editingId);
       if(idx >= 0) mockTasks[idx] = result.task;
@@ -4242,6 +4347,7 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
     closeModal();
     populateOwnerFilter();
     renderCalendar();
+    showTaskSummary(result.task, true);
   }catch(error){
     console.error(error);
     if(uploadedAttachments.length){
