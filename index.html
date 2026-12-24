@@ -580,13 +580,18 @@
   }
   .modal.summary-mode .modal-head-title{display:none;}
   .modal.summary-mode .close-btn{
-    color:#075F49;
-    background:#fff;
-    border-color:#91CFBB;
-    box-shadow:0 3px 10px rgba(4,56,43,.14);
+    width:auto;
+    min-height:44px;
+    gap:5px;
+    padding:0 14px;
+    font:600 16px var(--font-body);
+    color:#fff;
+    background:#1755C1;
+    border-color:#1755C1;
+    box-shadow:0 3px 10px rgba(23,85,193,.2);
   }
-  .modal.summary-mode .close-btn:hover{background:#E9F8F2;}
-  .modal.summary-mode .summary-hero{padding-right:58px; margin-top:0;}
+  .modal.summary-mode .close-btn:hover{background:#13469F;}
+  .modal.summary-mode .summary-hero{padding-right:96px; margin-top:0;}
   .modal-head{
     display:flex;
     align-items:center;
@@ -1443,7 +1448,7 @@
     .action-dialog-icon{width:44px; height:44px; margin-bottom:10px;}
     .action-dialog h3{font-size:17px;}
     .action-dialog-message{font-size:12.5px; margin-bottom:14px;}
-    .modal.summary-mode .summary-hero{padding:11px 44px 11px 11px; margin-bottom:7px;}
+    .modal.summary-mode .summary-hero{padding:11px 92px 11px 11px; margin-bottom:7px;}
     .summary-title{font-size:14px; line-height:1.4; margin-bottom:7px;}
     .summary-badge{font-size:11px; padding:4px 8px;}
     .summary-grid{grid-template-columns:1fr; gap:6px;}
@@ -1654,7 +1659,7 @@
           <div class="icon-badge" id="modalIcon"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
           <h2 id="modalTitle">เพิ่มงานใหม่</h2>
         </div>
-        <button class="close-btn" id="btnClose"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        <button type="button" class="close-btn" id="btnClose"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>ปิด</button>
       </div>
       <section class="summary-view" id="summaryView" aria-label="สรุปรายละเอียดงาน">
         <div class="summary-hero">
@@ -4297,9 +4302,6 @@ document.getElementById('btnEditTask').addEventListener('click', () => {
     return;
   }
   openModal(task);
-});
-overlay.addEventListener('click', (e) => {
-  if(e.target === overlay && modal.classList.contains('summary-mode')) closeModal();
 });
 
 document.getElementById('fAttachments').addEventListener('change', async (e) => {
