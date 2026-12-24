@@ -784,8 +784,7 @@
   #btnSaveTaskImage:hover{background:#13469F;}
   #btnShareTaskImage{background:#08754C; color:#fff;}
   #btnShareTaskImage:hover{background:#065F3D;}
-  #shareHelp{margin-top:10px; text-align:center; font-size:14px; color:#214D43;}
-  #shareHelp button{font:inherit; color:#1755C1; text-decoration:underline; border:none; background:none; cursor:pointer; padding:6px;}
+  #shareHint:not(:empty){margin-top:10px; text-align:center; font-size:14px; color:#214D43;}
   .summary-hero{
     background:linear-gradient(135deg,#E8FBF3,#F8FFFC);
     border:1px solid var(--color-border);
@@ -1703,10 +1702,7 @@
           <button type="button" class="btn" id="btnSaveTaskImage">เซฟรูป JPG</button>
           <button type="button" class="btn" id="btnShareTaskImage">แชร์รูปไป LINE</button>
         </div>
-        <div id="shareHelp" hidden>
-          <span role="status" id="shareHint"></span>
-          <button type="button" id="copyForLine">คัดลอกรูป</button>
-        </div>
+        <div role="status" id="shareHint"></div>
       </section>
 
       <form id="taskForm">
@@ -4023,7 +4019,7 @@ function showTaskSummary(task){
   const cleanDescription = cleanDescriptionText(task.desc);
   document.getElementById('summaryDesc').textContent = cleanDescription;
   summaryView.querySelector('.summary-desc-box').hidden = !cleanDescription;
-  shareHelp.hidden = true;
+  shareHint.textContent = '';
   const endDate = task.endDate || task.date;
   document.getElementById('summaryDate').textContent = formatThaiDateRange(task.date, endDate);
   document.getElementById('summaryTime').textContent = isAllDayTask(task)
@@ -4136,28 +4132,24 @@ function createTaskConfirmationImage(canvas, date){
   return new File([bytes], `ใบนัดหมาย-${date}.jpg`, {type:'image/jpeg'});
 }
 
-const shareHelp = document.getElementById('shareHelp');
 const shareHint = document.getElementById('shareHint');
-const copyForLine = document.getElementById('copyForLine');
 const isWindows = navigator.userAgentData?.platform === 'Windows' || /Windows NT/.test(navigator.userAgent);
 
-copyForLine.addEventListener('click', async () => {
+async function copyForLine(){
   const task = mockTasks.find(item => item.id === selectedTaskId);
   if(!task) return;
-  copyForLine.disabled = true;
+  shareHint.textContent = '';
   try{
     const canvas = drawTaskConfirmation(task);
     const png = new Promise((resolve, reject) => {
       canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png');
     });
     await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-    if(task.id === selectedTaskId) shareHint.textContent = 'คัดลอกแล้ว เปิดแชต LINE แล้วกด Ctrl+V เพื่อวางรูป';
+    if(task.id === selectedTaskId) shareHint.textContent = 'คัดลอกแล้ว กด Ctrl+V ในแชต LINE';
   }catch{
     if(task.id === selectedTaskId) shareHint.textContent = 'คัดลอกไม่ได้ กดเซฟรูป JPG แล้วแนบไฟล์ในแชต LINE';
-  }finally{
-    copyForLine.disabled = false;
   }
-});
+}
 
 async function exportTaskConfirmation(share){
   const task = mockTasks.find(item => item.id === selectedTaskId);
@@ -4169,13 +4161,6 @@ async function exportTaskConfirmation(share){
       const data = {files:[image]};
       try{
         if(navigator.share && navigator.canShare?.(data)){
-          if(isWindows){
-            copyForLine.hidden = !navigator.clipboard?.write || typeof ClipboardItem !== 'function';
-            shareHint.textContent = copyForLine.hidden
-              ? 'ถ้า LINE ไม่เปิด กดเซฟรูป JPG แล้วแนบไฟล์ในแชต'
-              : 'ถ้า LINE ไม่เปิด ให้คัดลอกรูปแล้วกด Ctrl+V ในแชต';
-            shareHelp.hidden = false;
-          }
           await navigator.share(data);
           return;
         }
@@ -4193,10 +4178,12 @@ async function exportTaskConfirmation(share){
 
 document.getElementById('btnSaveTaskImage').addEventListener('click', () => exportTaskConfirmation(false));
 const shareTaskImageButton = document.getElementById('btnShareTaskImage');
+if(isWindows) shareTaskImageButton.textContent = 'คัดลอกรูป';
 shareTaskImageButton.addEventListener('click', async () => {
   shareTaskImageButton.disabled = true;
   try{
-    await exportTaskConfirmation(true);
+    if(isWindows) await copyForLine();
+    else await exportTaskConfirmation(true);
   }finally{
     shareTaskImageButton.disabled = false;
   }
