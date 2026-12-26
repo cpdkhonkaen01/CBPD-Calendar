@@ -36,13 +36,22 @@ jobs:
           cp supabase/tests/workspace-integration-fixture.sql "$stage/supabase/migrations/20261226000000_workspace_fixture.sql"
           cp supabase/migrations/20261226043502_workspace_accounts.sql supabase/migrations/20261226045541_workspace_dashboard_tasks.sql supabase/migrations/20261226052216_workspace_release_bootstrap.sql "$stage/supabase/migrations/"
           cp -R supabase/functions "$stage/supabase/"
-          supabase start --workdir "$stage" -x studio,imgproxy,logflare,vector,realtime,supavisor
+          if ! supabase start --workdir "$stage" -x studio,imgproxy,logflare,vector,realtime,supavisor > "$stage/start.log" 2>&1; then
+            cat "$stage/start.log"
+            failure="$(grep -Ei 'ERROR|SQLSTATE|failed to|does not exist' "$stage/start.log" | tail -6 | tr '\n\r' ' ' | cut -c1-1200 || true)"
+            printf '::error title=Supabase fixture startup::%s\n' "${failure:-See the temporary Supabase startup log}"
+            exit 1
+          fi
           supabase functions serve workspace --workdir "$stage" --no-verify-jwt > "$stage/functions.log" 2>&1 &
           config="$(supabase status --workdir "$stage" -o json)"
           export WORKSPACE_TEST_URL="$(jq -er '.API_URL' <<< "$config")"
           export WORKSPACE_TEST_ANON="$(jq -er '.ANON_KEY' <<< "$config")"
           export WORKSPACE_TEST_SERVICE="$(jq -er '.SERVICE_ROLE_KEY' <<< "$config")"
-          if ! node supabase/tests/workspace-integration.mjs; then
+          if ! node supabase/tests/workspace-integration.mjs > "$stage/test.log" 2>&1; then
+            cat "$stage/test.log"
             cat "$stage/functions.log"
+            failure="$(grep -E 'AssertionError|returned [45][0-9][0-9]|TypeError|Error:' "$stage/test.log" | tail -6 | tr '\n\r' ' ' | cut -c1-1200 || true)"
+            printf '::error title=Workspace fixture failure::%s\n' "${failure:-See the integration test log}"
             exit 1
           fi
+          cat "$stage/test.log"
