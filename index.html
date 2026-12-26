@@ -396,6 +396,7 @@
     letter-spacing:0.5px;
   }
   .weekdays div:first-child{color:#FFD2C4;}
+  .weekdays .short-day{display:none;}
   .grid{
     display:grid;
   }
@@ -1413,6 +1414,8 @@
     .legend .hint{display:none;}
     .dot{width:7px; height:7px;}
     .weekdays div{font-size:10px; padding:7px 1px;}
+    .weekdays .full-day{display:none;}
+    .weekdays .short-day{display:inline;}
     .list-view{padding:14px;}
     .list-task{grid-template-columns:minmax(0,1fr) 18px; gap:10px;}
     .list-task-type{display:none;}
@@ -1608,7 +1611,13 @@
         </div>
       </div>
       <div class="weekdays">
-        <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div>
+        <div><span class="full-day">อาทิตย์</span><span class="short-day">อา</span></div>
+        <div><span class="full-day">จันทร์</span><span class="short-day">จ</span></div>
+        <div><span class="full-day">อังคาร</span><span class="short-day">อ</span></div>
+        <div><span class="full-day">พุธ</span><span class="short-day">พ</span></div>
+        <div><span class="full-day">พฤหัสบดี</span><span class="short-day">พฤ</span></div>
+        <div><span class="full-day">ศุกร์</span><span class="short-day">ศ</span></div>
+        <div><span class="full-day">เสาร์</span><span class="short-day">ส</span></div>
       </div>
       <div class="grid" id="calGrid"></div>
       <div class="list-view" id="listView"></div>
