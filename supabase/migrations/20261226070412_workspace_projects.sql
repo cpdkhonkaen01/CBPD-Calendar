@@ -100,10 +100,7 @@ grant delete on public.workspace_project_members to authenticated;
 create policy workspace_project_members_read on public.workspace_project_members for select to authenticated
   using ((select workspace_auth_internal.current_person_id()) in (owner_id,person_id));
 create policy workspace_project_members_add on public.workspace_project_members for insert to authenticated
-  with check (owner_id = (select workspace_auth_internal.current_person_id()) and exists (
-    select 1 from public.workspace_projects p where p.id = project_id and p.archived_at is null
-      and p.owner_id = (select workspace_auth_internal.current_person_id()) and p.visibility <> 'private' and not p.is_template
-  ));
+  with check (owner_id = (select workspace_auth_internal.current_person_id()));
 create policy workspace_project_members_remove on public.workspace_project_members for delete to authenticated
   using (owner_id = (select workspace_auth_internal.current_person_id()));
 

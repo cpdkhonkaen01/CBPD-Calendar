@@ -17,8 +17,9 @@ async function request(path, { method = 'GET', key = anon, token = key, body, st
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  assert.equal(response.status, status, path + ' returned ' + response.status);
   const text = await response.text();
+  assert.equal(response.status, status, path + (body?.action ? ' [' + body.action + ']' : '') +
+    ' returned ' + response.status + ' ' + text.slice(0, 300));
   return text ? JSON.parse(text) : undefined;
 }
 
