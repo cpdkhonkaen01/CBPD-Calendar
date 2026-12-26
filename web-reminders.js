@@ -129,7 +129,7 @@ const webReminderController = (() => {
     saving = preset.disabled = custom.disabled = save.disabled = true;
     status.textContent = 'กำลังบันทึก…';
     try{
-      await adminApiRequest('save-web-reminder', {minutes:value});
+      await adminApiRequest('save-web-reminder', {password:adminPassword, minutes:value});
       minutes = value;
       render();
       status.textContent = value === null ? 'ปิดการแจ้งเตือนแล้ว' : 'บันทึกเวลาเตือนแล้ว';

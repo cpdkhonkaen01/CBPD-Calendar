@@ -11,8 +11,7 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       page.setDefaultTimeout(4000);
-      let active = false, tests = 0, activated = false, passwordChanged = false, recovered = false;
-      let personalTask;
+      let active = false, tests = 0;
       await page.addInitScript(() => {
         let sub = null;
         const pushManager = {
@@ -45,14 +44,11 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
         const u = new URL(r.request().url());
         if (
           u.host === "example.org" &&
-          ["/", "/calendar-push.js", "/web-reminders.js", "/install-app.js",
-            "/workspace/", "/workspace/session.js", "/workspace/workspace.js", "/workspace/board.js",
-            "/workspace/agenda.js", "/workspace/projects.js", "/workspace/productivity.js", "/workspace/workspace.css"]
+          ["/", "/calendar-push.js", "/web-reminders.js", "/install-app.js"]
             .includes(u.pathname)
         ) {
           return r.fulfill({
-            path: u.pathname === "/" ? "index.html" :
-              u.pathname === "/workspace/" ? "workspace/index.html" : u.pathname.slice(1),
+            path: u.pathname === "/" ? "index.html" : u.pathname.slice(1),
           });
         }
         let json = { success: true };
@@ -71,44 +67,6 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
         }
         if (r.request().method() === "POST") {
           const { action } = r.request().postDataJSON();
-          if (u.pathname.endsWith("/workspace")) {
-            if (action === "directory") json.people = [{ id: "staff", display_name: "เจ้าหน้าที่ทดสอบ" }];
-            if (action === "activate") {
-              assert.equal(r.request().postDataJSON().code, "001234");
-              activated = true;
-            }
-            if (action === "login") {
-              assert.ok(activated);
-              json.session = { access_token: "test-session", refresh_token: "test-refresh", expires_in: 3600 };
-            }
-            if (action === "change-password") {
-              assert.equal(r.request().postDataJSON().currentPassword, "A1b!2");
-              assert.equal(r.request().postDataJSON().password, "C1d!2");
-              passwordChanged = true;
-            }
-            if (action === "recover") {
-              assert.equal(r.request().postDataJSON().code, "000450");
-              assert.equal(r.request().postDataJSON().password, "E1f!2");
-              recovered = true;
-            }
-            if (action === "me") json.person = { id: "staff", display_name: "เจ้าหน้าที่ทดสอบ", role: "member" };
-            if (action === "dashboard") {
-              json.group = { today: "2026-12-21", tomorrow: "2026-12-22", today_count: 1, tomorrow_count: 0,
-                appointments: [{ id: "id1", title: "งานกลุ่มจำลอง", start_date: "2026-12-21", end_date: "2026-12-21" }] };
-              json.counts = { open: personalTask ? 1 : 0, overdue: 0, done: 0 };
-            }
-            if (action === "tasks") json.tasks = personalTask ? [personalTask] : [];
-            if (action === "agenda") Object.assign(json, {
-              personal: [], tasks: [], holidays: [], group: [],
-            });
-            if (action === "plan-list") json.items = [];
-            if (action === "project-list") json.items = [];
-            if (action === "note-list") json.notes = [];
-            if (action === "notification-list") Object.assign(json, { unread: 1, items: [] });
-            if (action === "task-create") personalTask = r.request().postDataJSON();
-            if (action === "task-status") personalTask.status = r.request().postDataJSON().status;
-            if (action === "task-archive") personalTask = undefined;
-          }
           if (action === "key") json.publicKey = "B" + "A".repeat(86);
           if (action === "subscribe") active = true;
           if (action === "unsubscribe") active = false;
@@ -128,20 +86,7 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
         }
         return r.fulfill({ json });
       });
-      await page.goto("https://example.org/workspace/#setup=" + "a".repeat(64) + "&person=staff");
-      await page.getByText("ตั้งรหัสผ่านสำหรับบัญชีผู้ดูแลคนแรก").waitFor();
-      assert.equal(new URL(page.url()).hash, "");
-      assert.equal(await page.isDisabled("#person"), true);
-      assert.equal(await page.getAttribute("#activation-code", "maxlength"), "5");
-      await page.fill("#activation-code", "Z9bty");
-      await page.fill("#password", "A1b!2");
-      await page.fill("#confirmation", "A1b!2");
-      assert.equal(await page.locator("#account-form").evaluate(el => el.checkValidity()), true);
       await page.goto("https://example.org/");
-      const workspaceLink = page.getByRole("link", { name: "พื้นที่ของฉัน" });
-      assert.ok(await workspaceLink.isVisible());
-      const linkBox = await workspaceLink.boundingBox();
-      assert.ok(linkBox.x >= 0 && linkBox.x + linkBox.width <= width);
       await page.click("#pushOpen");
       await page.click("#pushToggle");
       await page.click("#pushTest");
@@ -163,7 +108,6 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       assert.equal(active, false);
       await page.click("#pushClose");
       await page.evaluate(() => {
-        workspaceClient.saveSession({ access_token: "test-session", refresh_token: "test-refresh", expires_in: 3600 }, false);
         adminUnlocked = true;
         openAdminPanel();
       });
@@ -171,85 +115,6 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       await page.goto("https://example.org/?appointment=id1&date=2026-12-21");
       await page.waitForSelector("#summaryTitle");
       assert.equal(await page.innerText("#summaryTitle"), "meeting");
-      assert.equal(new URL(page.url()).pathname, "/");
-      await page.evaluate(() => workspaceClient.clearSession());
-      await page.click("#btnEditTask");
-      await page.waitForURL("**/workspace/?next=%2F");
-      await page.click("#activation-mode");
-      await page.selectOption("#person", "staff");
-      await page.fill("#activation-code", "001234");
-      await page.fill("#password", "A1b!");
-      await page.fill("#confirmation", "A1b!");
-      await page.click("#submit-account");
-      assert.equal(await page.locator("#password").evaluate(el => el.validity.tooShort), true);
-      assert.equal(activated, false);
-      await page.fill("#password", "A1b!2");
-      await page.fill("#confirmation", "A1b!2");
-      await page.click("#submit-account");
-      await page.waitForURL("https://example.org/");
-      assert.equal(activated, true);
-      assert.equal(await page.evaluate(() => workspaceClient.hasSession()), true);
-      await page.getByRole("link", { name: "พื้นที่ของฉัน" }).click();
-      await page.fill("#current-password", "A1b!2");
-      await page.fill("#new-password", "C1d!2");
-      await page.fill("#repeat-password", "Wrong Confirmation 123!");
-      await page.click("#save-password");
-      await page.getByText("รหัสผ่านใหม่ทั้งสองช่องต้องตรงกัน").waitFor();
-      assert.equal(passwordChanged, false);
-      await page.fill("#repeat-password", "C1d!2");
-      await page.click("#save-password");
-      await page.getByText("เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบอีกครั้ง").waitFor();
-      assert.equal(await page.evaluate(() => workspaceClient.hasSession()), false);
-      await page.click("#recovery-mode");
-      await page.selectOption("#person", "staff");
-      await page.fill("#activation-code", "000450");
-      await page.fill("#password", "E1f!2");
-      await page.fill("#confirmation", "E1f!2");
-      await page.click("#submit-account");
-      await page.locator("#account-name").waitFor();
-      assert.equal(passwordChanged, true);
-      assert.equal(recovered, true);
-      assert.equal(await page.evaluate(() => workspaceClient.hasSession()), true);
-      await page.getByRole("link", { name: "งานกลุ่มจำลอง" }).waitFor();
-      await page.click("#nav-calendar");
-      await page.locator(".agenda-grid").waitFor();
-      assert.equal(await page.locator(".agenda-day").count(), 42);
-      assert.ok(await page.locator("#calendar-content").evaluate(el => el.scrollWidth <= el.clientWidth));
-      await page.click("#event-add");
-      await page.locator("#event-form").waitFor();
-      await page.click("#event-cancel");
-      await page.click("#nav-planner");
-      await page.getByText("ยังไม่มีรายการในแผนวันนี้").waitFor();
-      await page.click("#plan-add");
-      await page.locator("#plan-form").waitFor();
-      await page.click("#plan-cancel");
-      await page.click("#nav-projects");
-      await page.getByText("ยังไม่มีโครงการในรายการนี้").waitFor();
-      await page.click("#project-add");
-      await page.locator("#project-form input[name=title]").fill("โครงการทดสอบ");
-      assert.equal(await page.locator("#project-form").evaluate(el => el.checkValidity()), true);
-      await page.click("#project-cancel");
-      await page.click("#nav-notes");
-      await page.getByText("ยังไม่มีบันทึกในรายการนี้").waitFor();
-      await page.click("#note-add");
-      await page.fill("#note-content", "บันทึกทดสอบ");
-      await page.evaluate(() => document.querySelector("#note-content").select());
-      await page.click("[data-note-format=bold]");
-      assert.equal(await page.inputValue("#note-content"), "**บันทึกทดสอบ**");
-      await page.click("#nav-notifications");
-      await page.getByText("ไม่มีการแจ้งเตือนในรายการนี้").waitFor();
-      await page.click("#nav-tasks");
-      await page.click("#task-add");
-      await page.fill("#task-title", "งานส่วนตัวทดสอบ");
-      await page.click("#task-save");
-      await page.getByText("งานส่วนตัวทดสอบ", { exact: true }).waitFor();
-      await page.selectOption("#task-view", "kanban");
-      await page.getByLabel("สถานะของ งานส่วนตัวทดสอบ").selectOption("doing");
-      await page.getByText("อัปเดตสถานะงานแล้ว").waitFor();
-      assert.equal(personalTask.status, "doing");
-      page.once("dialog", dialog => dialog.accept());
-      await page.getByRole("button", { name: "ลบงาน", exact: true }).click();
-      await page.getByText("ไม่มีงานในรายการนี้").waitFor();
       assert.deepEqual(errors, []);
       console.log(width, "passed");
       await page.close();

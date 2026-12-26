@@ -1,7 +1,0 @@
-{
-  "git": {
-    "deploymentEnabled": {
-      "codex/smart-workspace": false
-    }
-  }
-}
