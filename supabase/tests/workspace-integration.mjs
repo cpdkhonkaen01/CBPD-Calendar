@@ -166,6 +166,43 @@ assert.equal((await edge('task-detail', { id: personal }, recoveredSession)).tas
 await edge('task-status', { id: personal, from: 'done', status: 'review' }, adminSession, 409);
 await edge('task-status', { id: personal, from: 'todo', status: 'review' }, recoveredSession, 409);
 assert.equal((await edge('task-status', { id: personal, from: 'done', status: 'review' }, recoveredSession)).task.status, 'review');
+
+const projectId = crypto.randomUUID();
+const project = { id: projectId, title: 'Fiscal project', fiscal_year: 2570, starts_on: '2027-01-01', ends_on: '2027-03-01',
+  budget: 500, visibility: 'private', status: 'doing', priority: 'normal' };
+await edge('project-create', project, recoveredSession);
+assert.equal((await edge('project-list', {}, adminSession)).items.length, 0);
+await edge('project-detail', { id: projectId }, adminSession, 404);
+await edge('project-update', { ...project, visibility: 'shared' }, recoveredSession);
+await edge('project-member-add', { project_id: projectId, person_id: admin.id }, recoveredSession);
+assert.equal((await edge('project-detail', { id: projectId }, adminSession)).owned, false);
+await edge('project-update', { ...project, title: 'Unauthorized change' }, adminSession, 403);
+const item = { project_id: projectId, starts_on: '2027-01-17', ends_on: '2027-01-19', status: 'doing',
+  checklist: [{ text: 'Review', done: true }] };
+await edge('project-milestone-save', { ...item, id: crypto.randomUUID(), title: 'Sign-off', assignee_id: admin.id,
+  weight: 3, progress: 80 }, recoveredSession);
+await edge('project-milestone-save', { ...item, id: crypto.randomUUID(), title: 'Handover',
+  progress: 40 }, recoveredSession);
+assert.equal((await edge('agenda', range, adminSession)).projects[0].title, 'Sign-off');
+assert.equal((await edge('agenda', range, recoveredSession)).projects[0].title, 'Handover');
+await edge('project-expense-save', { project_id: projectId, id: crypto.randomUUID(), amount: 600, paid_on: monday,
+  details: 'Expense fixture' }, recoveredSession);
+await edge('project-kpi-save', { project_id: projectId, id: crypto.randomUUID(), title: 'Sites',
+  kind: 'quantitative', target_value: 12, actual_value: 8 }, recoveredSession);
+const savedProject = await edge('project-detail', { id: projectId }, recoveredSession);
+assert.equal(savedProject.totals.spent, 600);
+assert.equal(savedProject.totals.progress, 70);
+const clone = crypto.randomUUID();
+await edge('project-clone', { project_id: projectId, target_id: clone, title: 'Next fiscal year', fiscal_year: 2571 }, recoveredSession);
+const cloned = await edge('project-detail', { id: clone }, recoveredSession);
+assert.equal(cloned.project.starts_on, '2028-01-01');
+assert.equal(cloned.project.visibility, 'private');
+assert.equal(cloned.expenses.length, 0);
+assert.equal(cloned.kpis[0].target_value, 12);
+assert.equal(cloned.kpis[0].actual_value, null);
+assert.equal(cloned.milestones[0].checklist[0].done, false);
+await edge('project-member-remove', { project_id: projectId, person_id: admin.id }, recoveredSession);
+await edge('project-detail', { id: projectId }, adminSession, 404);
 for (const token of [anon, recoveredSession]) {
   for (const name of ['workspace_password_key', 'workspace_clear_password_attempts']) {
     const denied = await fetch(new URL('/rest/v1/rpc/' + name, base), {

@@ -50,6 +50,7 @@ small{display:block;margin-top:.3rem}
 .agenda-entry.personal{border-inline-start-color:#a48ae8}
 .agenda-entry.group{border-inline-start-color:#4289db}
 .agenda-entry.task{border-inline-start-color:#d79542}
+.agenda-entry.project{border-inline-start-color:#2fa276}
 .agenda-entry.late{border-inline-start-color:#de6565}
 .agenda-entry button{border:0;padding:.1rem 0;text-align:start;text-decoration:underline;color:inherit}
 .agenda-compact button,.agenda-compact a{display:block;max-width:100%;min-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -58,6 +59,18 @@ small{display:block;margin-top:.3rem}
 .kanban-lane{padding:.55rem;border:1px solid #8aaa9e;border-radius:.55rem;min-width:0}
 .kanban-lane h3{font-size:1rem;margin:.25rem 0}
 .kanban-lane:focus-within{border-color:#309778}
+.project-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.65rem}
+.project-row,.project-block,.project-budget{border:1px solid #8aaa9e;border-radius:.65rem;padding:.65rem;margin:.55rem 0;overflow-wrap:anywhere}
+.project-row p{margin:.35rem 0}
+.project-title{text-align:start;font-weight:600}
+.project-text{white-space:pre-wrap}
+.project-timeline{border-inline-start:.22rem solid #3d8d79;padding-inline-start:.5rem}
+.gantt-track{height:1rem;background:#75978a35;border-radius:.3rem;position:relative;overflow:hidden}
+.gantt-track span{position:absolute;background:#29866d;min-width:.2rem;height:100%;border-radius:.3rem}
+.project-checklist input:not([type="checkbox"]){width:auto;min-width:8rem;flex:1}
+.project-checklist .account-actions{margin:.25rem 0}
+.budget-warning{color:#a14015}
+@media(prefers-color-scheme:dark){.budget-warning{color:#ffb083}}
 main:has(#task-kanban:not([hidden])){width:min(100% - 2rem,92rem)}
 #holidays-admin{margin:1rem 0}
 #holidays-admin summary{cursor:pointer}

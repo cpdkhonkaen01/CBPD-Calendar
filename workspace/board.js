@@ -224,7 +224,7 @@ const workspaceBoard = (() => {
   }
 
   function switchPanel(panel) {
-    for (const name of ['dashboard', 'tasks', 'calendar', 'planner']) {
+    for (const name of ['dashboard', 'tasks', 'calendar', 'planner', 'projects']) {
       byId(name + '-panel').hidden = name !== panel;
       byId('nav-' + name).setAttribute('aria-pressed', String(name === panel));
     }
@@ -274,6 +274,10 @@ const workspaceBoard = (() => {
     switchPanel('planner');
     workspaceAgenda.loadPlanner();
   });
+  byId('nav-projects').addEventListener('click', () => {
+    switchPanel('projects');
+    workspaceProjects.browse();
+  });
   byId('task-add').addEventListener('click', () => showForm());
   byId('task-cancel').addEventListener('click', closeForm);
   filter.addEventListener('change', () => showTasks());
@@ -304,6 +308,7 @@ const workspaceBoard = (() => {
     byId('agenda-list').replaceChildren();
     for (const name of ['today', 'tomorrow', 'open', 'overdue', 'done']) byId('count-' + name).textContent = '—';
     workspaceAgenda.clear();
+    workspaceProjects.clear();
     switchPanel('dashboard');
     renderAgenda();
   }
@@ -315,7 +320,10 @@ const workspaceBoard = (() => {
     return loadDashboard();
   }
 
-  return { open, clear, openTask: async id => {
+  return { open, clear, viewProject: id => {
+    switchPanel('projects');
+    workspaceProjects.detail(id);
+  }, openTask: async id => {
     const current = revision;
     await showTasks('all');
     if (current !== revision) return;

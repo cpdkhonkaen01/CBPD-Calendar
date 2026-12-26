@@ -47,7 +47,7 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
           u.host === "example.org" &&
           ["/", "/calendar-push.js", "/web-reminders.js", "/install-app.js",
             "/workspace/", "/workspace/session.js", "/workspace/workspace.js", "/workspace/board.js",
-            "/workspace/agenda.js", "/workspace/workspace.css"]
+            "/workspace/agenda.js", "/workspace/projects.js", "/workspace/workspace.css"]
             .includes(u.pathname)
         ) {
           return r.fulfill({
@@ -102,6 +102,7 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
               personal: [], tasks: [], holidays: [], group: [],
             });
             if (action === "plan-list") json.items = [];
+            if (action === "project-list") json.items = [];
             if (action === "task-create") personalTask = r.request().postDataJSON();
             if (action === "task-status") personalTask.status = r.request().postDataJSON().status;
             if (action === "task-archive") personalTask = undefined;
@@ -220,6 +221,12 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       await page.click("#plan-add");
       await page.locator("#plan-form").waitFor();
       await page.click("#plan-cancel");
+      await page.click("#nav-projects");
+      await page.getByText("ยังไม่มีโครงการในรายการนี้").waitFor();
+      await page.click("#project-add");
+      await page.locator("#project-form input[name=title]").fill("โครงการทดสอบ");
+      assert.equal(await page.locator("#project-form").evaluate(el => el.checkValidity()), true);
+      await page.click("#project-cancel");
       await page.click("#nav-tasks");
       await page.click("#task-add");
       await page.fill("#task-title", "งานส่วนตัวทดสอบ");

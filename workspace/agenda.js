@@ -14,7 +14,7 @@ const workspaceAgenda = (() => {
   const date = value => new Date(value + 'T00:00:00Z');
   const shift = (value, count) => new Date(date(value).getTime() + count * 86400000).toISOString().slice(0, 10);
   const view = () => node('calendar-view').value;
-  const label = { personal: 'ส่วนตัว', group: 'งานกลุ่ม', task: 'กำหนดส่ง', holiday: 'วันหยุด' };
+  const label = { personal: 'ส่วนตัว', group: 'งานกลุ่ม', task: 'กำหนดส่ง', holiday: 'วันหยุด', project: 'กิจกรรมโครงการ' };
   const time = value => value?.slice(0, 5) || '';
   const active = name => !node(name + '-panel').hidden;
   let calendarRows = [], planRows = [], eventDraft, planDraft, calendarRequest = 0, planRequest = 0;
@@ -60,6 +60,7 @@ const workspaceAgenda = (() => {
       ...data.group.map(item => ({ ...item, source: 'group', start: item.start_date, end: item.end_date })),
       ...data.tasks.map(item => ({ ...item, source: 'task', start: item.due_on, end: item.due_on })),
       ...data.holidays.map(item => ({ ...item, source: 'holiday', start: item.holiday_on, end: item.holiday_on })),
+      ...(data.projects || []).map(item => ({ ...item, source: 'project', start: item.starts_on, end: item.ends_on })),
     ].sort((a, b) => a.start.localeCompare(b.start) ||
       time(a.start_time).localeCompare(time(b.start_time)) || a.title.localeCompare(b.title, 'th'));
   }
@@ -94,6 +95,8 @@ const workspaceAgenda = (() => {
       title.href = '/?' + new URLSearchParams({ appointment: item.id, date: item.start_date });
     } else if (item.source === 'task') {
       title = button(item.title, () => workspaceBoard.openTask(item.id).catch(error => { status.textContent = error.message; }));
+    } else if (item.source === 'project') {
+      title = button(item.title, () => workspaceBoard.viewProject(item.project_id));
     } else if (item.source === 'personal') {
       title = button(item.title, () => {
         if (!active('calendar')) {
@@ -113,7 +116,7 @@ const workspaceAgenda = (() => {
     listItem.append(title);
     if (!compact) {
       const hours = [time(item.start_time), time(item.end_time)].filter(Boolean).join('–');
-      listItem.append(element('p', [eventLabel(item), hours, item.location, item.category].filter(Boolean).join(' · ')));
+      listItem.append(element('p', [eventLabel(item), hours, item.location, item.category, item.project_title].filter(Boolean).join(' · ')));
       if (item.source === 'personal' && item.notes) listItem.append(element('p', item.notes));
       if (item.source === 'holiday' && admin && active('calendar')) {
         listItem.append(button('จัดการวันหยุด', () => {
@@ -245,7 +248,7 @@ const workspaceAgenda = (() => {
       check = await workspaceClient.call('agenda', { from: data.starts_on, to, group: 'mine' }, true);
     }
     if (generation !== formGeneration || eventDraft?.id !== data.id || !active('calendar')) return;
-    const overlaps = check && rows(check).some(item => ['personal', 'group'].includes(item.source) && item.id !== data.id &&
+    const overlaps = check && rows(check).some(item => ['personal', 'group', 'project'].includes(item.source) && item.id !== data.id &&
       data.starts_on + 'T' + (data.start_time || '00:00') < item.end + 'T' + (time(item.end_time) || '24:00') &&
       data.ends_on + 'T' + (data.end_time || '24:00') > item.start + 'T' + (time(item.start_time) || '00:00'));
     if (overlaps && !confirm('พบกิจกรรมที่เวลาซ้อนกันในช่วงนี้ ต้องการบันทึกต่อหรือไม่?')) return;

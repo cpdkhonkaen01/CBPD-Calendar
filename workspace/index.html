@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/workspace/workspace.css">
   <script src="/workspace/session.js" defer></script>
   <script src="/workspace/agenda.js" defer></script>
+  <script src="/workspace/projects.js" defer></script>
   <script src="/workspace/board.js" defer></script>
   <script src="/workspace/workspace.js" defer></script>
 </head>
@@ -56,6 +57,7 @@
         <button id="nav-tasks" type="button" aria-pressed="false">ภาระงานส่วนตัว</button>
         <button id="nav-calendar" type="button" aria-pressed="false">ปฏิทิน</button>
         <button id="nav-planner" type="button" aria-pressed="false">แผนรายวัน</button>
+        <button id="nav-projects" type="button" aria-pressed="false">โครงการ</button>
       </nav>
       <div id="dashboard-panel">
         <div class="dashboard-grid">
@@ -136,7 +138,8 @@
           <label>ค้นหา <input id="calendar-search" type="search" maxlength="120" placeholder="ชื่อ หมวด หรือสถานที่"></label>
           <label>ประเภท <select id="calendar-source">
             <option value="all">ทุกประเภท</option><option value="personal">นัดหมายส่วนตัว</option>
-            <option value="group">งานกลุ่ม</option><option value="task">กำหนดส่ง</option><option value="holiday">วันหยุด</option>
+            <option value="group">งานกลุ่ม</option><option value="task">กำหนดส่ง</option>
+            <option value="project">กิจกรรมโครงการ</option><option value="holiday">วันหยุด</option>
           </select></label>
         </div>
         <form id="event-form" class="editor" hidden>
@@ -210,6 +213,39 @@
         <ol id="plan-list" class="workspace-list"></ol>
         <h3>นัดหมายและกำหนดส่ง</h3>
         <ul id="plan-agenda" class="workspace-list"></ul>
+      </div>
+      <div id="projects-panel" hidden>
+        <div class="section-heading">
+          <h2>โครงการของฉัน</h2>
+          <button id="project-add" class="primary" type="button">เพิ่มโครงการ</button>
+        </div>
+        <div id="project-browse">
+          <div class="task-fields">
+            <label>แสดง <select id="project-tab">
+              <option value="all">ทุกโครงการที่มีสิทธิ์</option><option value="owned">โครงการที่ฉันดูแล</option>
+              <option value="templates">แม่แบบของฉัน</option>
+            </select></label>
+            <label>ปีงบประมาณ พ.ศ. <input id="project-year" type="number" min="2400" max="2700" placeholder="ทุกปี"></label>
+            <label>มุมมอง <select id="project-view">
+              <option value="cards">การ์ด</option><option value="list">รายการ</option><option value="kanban">Kanban</option>
+              <option value="gantt">Gantt</option><option value="timeline">ไทม์ไลน์</option>
+            </select></label>
+          </div>
+          <div id="project-list"></div>
+          <div class="account-actions">
+            <button id="project-prev" type="button" hidden>ก่อนหน้า</button>
+            <button id="project-next" type="button" hidden>ถัดไป</button>
+          </div>
+        </div>
+        <div id="project-detail" hidden></div>
+        <form id="project-form" class="editor" hidden>
+          <h3 id="project-form-title"></h3>
+          <div id="project-fields"></div>
+          <div class="account-actions">
+            <button type="submit" class="primary">บันทึก</button>
+            <button id="project-cancel" type="button">ยกเลิก</button>
+          </div>
+        </form>
       </div>
       <p id="board-status" role="status" aria-live="polite"></p>
     </section>
