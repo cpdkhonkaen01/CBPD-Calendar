@@ -83,7 +83,9 @@ export async function workspaceAgenda(request: Request, body: Row) {
       and: "(due_on.gte." + from + ",due_on.lte." + to + ")", order: "due_on,id", limit: "501" });
     const holidays = new URLSearchParams({ select: "holiday_on,title",
       and: "(holiday_on.gte." + from + ",holiday_on.lte." + to + ")", order: "holiday_on" });
-    const [personal, group, tasks, daysOff, projects] = await Promise.all([
+    const assignedRange = new URLSearchParams({ select: "task:workspace_team_tasks!inner(id,title,due_on,status,priority)",
+      person_id: "eq." + person.id, "task.and": "(due_on.gte." + from + ",due_on.lte." + to + ")", limit: "501" });
+    const [personal, group, tasks, daysOff, projects, assigned] = await Promise.all([
       api<Row[]>("/rest/v1/rpc/workspace_event_occurrences", {
         ...caller, method: "POST", body: { from_day: from, to_day: to },
       }),
@@ -94,9 +96,10 @@ export async function workspaceAgenda(request: Request, body: Row) {
       api<Row[]>("/rest/v1/rpc/workspace_project_agenda", {
         ...caller, method: "POST", body: { from_day: from, to_day: to },
       }),
+      accountApi<{ task: Row }[]>("workspace_team_assignees", assignedRange),
     ]);
-    return { success: true, personal, group, tasks, holidays: daysOff, projects,
-      truncated: Math.max(personal.length, group.length, tasks.length, projects.length) > 500 };
+    return { success: true, personal, group, tasks, holidays: daysOff, projects, assigned: assigned.map(row => row.task),
+      truncated: Math.max(personal.length, group.length, tasks.length, projects.length, assigned.length) > 500 };
   }
   if (admin) {
     const day = calendarDay(body.holiday_on);

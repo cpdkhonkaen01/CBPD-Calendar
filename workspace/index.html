@@ -11,6 +11,8 @@
   <script src="/workspace/agenda.js" defer></script>
   <script src="/workspace/projects.js" defer></script>
   <script src="/workspace/productivity.js" defer></script>
+  <script src="/workspace/report-export.js" defer></script>
+  <script src="/workspace/team.js" defer></script>
   <script src="/workspace/board.js" defer></script>
   <script src="/workspace/workspace.js" defer></script>
 </head>
@@ -61,6 +63,8 @@
         <button id="nav-projects" type="button" aria-pressed="false">โครงการ</button>
         <button id="nav-notes" type="button" aria-pressed="false">บันทึก</button>
         <button id="nav-notifications" type="button" aria-pressed="false">แจ้งเตือน <span id="notification-count"></span></button>
+        <button id="nav-team" type="button" aria-pressed="false">งานที่มอบหมาย</button>
+        <button id="nav-performance" type="button" aria-pressed="false">รายงานของฉัน</button>
       </nav>
       <div class="workspace-tools">
         <form id="global-search-form">
@@ -325,7 +329,7 @@
           <label>ประเภท <select id="notification-kind">
             <option value="">ทั้งหมด</option><option value="daily">สรุปรายวัน</option><option value="weekly">สรุปรายสัปดาห์</option>
             <option value="event">นัดหมาย</option><option value="deadline">กำหนดส่ง</option><option value="overdue">งานเกินกำหนด</option>
-            <option value="project">โครงการ</option><option value="test">ทดสอบ</option>
+            <option value="project">โครงการ</option><option value="assigned">งานที่มอบหมาย</option><option value="test">ทดสอบ</option>
           </select></label>
           <label class="checkbox"><input id="notification-unread" type="checkbox"> เฉพาะที่ยังไม่อ่าน</label>
         </div>
@@ -358,6 +362,63 @@
             </div>
           </form>
         </details>
+      </div>
+      <div id="team-panel" hidden>
+        <div class="section-heading"><h2>งานที่มอบหมาย</h2>
+          <button id="team-add" type="button" class="primary" hidden>มอบหมายงาน</button>
+        </div>
+        <div id="team-browser">
+          <div class="task-fields">
+            <label>สถานะ <select id="team-state">
+              <option value="">ทั้งหมด</option><option value="todo">รอดำเนินการ</option>
+              <option value="doing">กำลังดำเนินการ</option><option value="review">รอตรวจรับ</option>
+              <option value="done">เสร็จสิ้น</option>
+            </select></label>
+            <label id="team-mine-filter" class="checkbox" hidden><input id="team-mine" type="checkbox"> เฉพาะงานที่มอบหมายให้ฉัน</label>
+          </div>
+          <ul id="team-list" class="workspace-list"></ul>
+          <div class="account-actions">
+            <button id="team-prev" type="button" hidden>ก่อนหน้า</button><button id="team-next" type="button" hidden>ถัดไป</button>
+          </div>
+          <details id="team-workload" hidden><summary>ภาระงานและโครงการของทีม</summary><div id="team-workload-content"></div></details>
+        </div>
+        <div id="team-detail" hidden></div>
+        <form id="team-form" class="editor" hidden>
+          <label>ชื่องาน <input name="title" maxlength="200" required></label>
+          <label>รายละเอียด <textarea name="details" maxlength="4000" rows="4"></textarea></label>
+          <div class="task-fields">
+            <label>วันครบกำหนด <input name="due_on" type="date"></label>
+            <label>ความสำคัญ <select name="priority"><option value="normal">สำคัญ</option><option value="urgent">ด่วนที่สุด</option>
+              <option value="high">ด่วน</option><option value="low">ทั่วไป</option></select></label>
+            <label>โครงการที่เกี่ยวข้อง <select name="project_id"><option value="">ไม่ระบุ</option></select></label>
+          </div>
+          <fieldset><legend>ผู้รับผิดชอบ</legend><div id="team-assignees"></div></fieldset>
+          <div class="account-actions">
+            <button type="submit" class="primary">บันทึกการมอบหมาย</button>
+            <button type="button" id="team-cancel">ยกเลิก</button>
+          </div>
+        </form>
+      </div>
+      <div id="performance-panel" hidden>
+        <h2>สรุปผลการปฏิบัติงาน</h2>
+        <form id="performance-filter">
+          <div class="task-fields">
+            <label>ช่วงรายงาน <select id="performance-period">
+              <option value="day">วันนี้</option><option value="week">สัปดาห์นี้</option><option value="month">เดือนนี้</option>
+              <option value="quarter">ไตรมาสนี้</option><option value="fiscal" selected>ปีงบประมาณปัจจุบัน</option>
+              <option value="custom">กำหนดช่วงเอง</option>
+            </select></label>
+            <label>จากวันที่ <input type="date" name="from" required></label>
+            <label>ถึงวันที่ <input type="date" name="to" required></label>
+          </div>
+          <button type="submit">แสดงรายงาน</button>
+        </form>
+        <div id="performance-content" aria-live="polite"></div>
+        <div id="performance-export" class="account-actions" hidden>
+          <button id="performance-pdf" type="button">พิมพ์ / บันทึก PDF</button>
+          <button id="performance-excel" type="button">ดาวน์โหลด Excel</button>
+          <button id="performance-png" type="button">ดาวน์โหลด PNG</button>
+        </div>
       </div>
       <p id="board-status" role="status" aria-live="polite"></p>
     </section>

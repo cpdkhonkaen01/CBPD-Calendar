@@ -234,6 +234,27 @@ assert.equal(cloned.kpis[0].actual_value, null);
 assert.equal(cloned.milestones[0].checklist[0].done, false);
 await edge('project-member-remove', { project_id: projectId, person_id: admin.id }, recoveredSession);
 await edge('project-detail', { id: projectId }, adminSession, 404);
+const teamId = crypto.randomUUID();
+const assigned = { id: teamId, title: 'Government assignment', due_on: today, priority: 'high', assignees: [admin.id] };
+await edge('team-create', assigned, recoveredSession, 403);
+await edge('team-create', assigned, adminSession);
+await edge('team-detail', { id: teamId }, recoveredSession, 404);
+await edge('team-edit', { ...assigned, assignees: [member.id, admin.id] }, adminSession);
+assert.equal((await edge('team-detail', { id: teamId }, recoveredSession)).item.id, teamId);
+assert.equal((await edge('agenda', { from: today, to: today, group: 'hide' }, recoveredSession)).assigned[0].id, teamId);
+assert.equal((await edge('notification-list', { kind: 'assigned' }, recoveredSession)).items[0].target_id, teamId);
+await edge('team-approved', { id: teamId }, recoveredSession, 403);
+await edge('team-submitted', { id: teamId, progress: 100, result: 'Fixture finished' }, recoveredSession);
+await edge('team-returned', { id: teamId, message: 'Please add the evidence' }, adminSession);
+await edge('team-submitted', { id: teamId, progress: 100, result: 'Evidence added' }, recoveredSession);
+await edge('team-approved', { id: teamId }, adminSession);
+await edge('team-workload', {}, recoveredSession, 403);
+assert.equal((await edge('team-workload', {}, adminSession)).rows.find(row => row.person_id === member.id).done, 1);
+const result = await edge('performance-report', { from: today, to: today }, recoveredSession);
+assert.equal(result.assigned, 1);
+assert.equal(result.on_time, 1);
+assert.equal(result.with_deadline, 1);
+await edge('performance-report', { from: '2020-01-01', to: today }, recoveredSession, 400);
 for (const token of [anon, recoveredSession]) {
   for (const name of ['workspace_password_key', 'workspace_clear_password_attempts']) {
     const denied = await fetch(new URL('/rest/v1/rpc/' + name, base), {

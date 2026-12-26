@@ -59,6 +59,7 @@ const workspaceAgenda = (() => {
       ...data.personal.map(item => ({ ...item, source: 'personal', start: item.occurrence_start, end: item.occurrence_end })),
       ...data.group.map(item => ({ ...item, source: 'group', start: item.start_date, end: item.end_date })),
       ...data.tasks.map(item => ({ ...item, source: 'task', start: item.due_on, end: item.due_on })),
+      ...(data.assigned || []).map(item => ({ ...item, source: 'task', assigned: true, start: item.due_on, end: item.due_on })),
       ...data.holidays.map(item => ({ ...item, source: 'holiday', start: item.holiday_on, end: item.holiday_on })),
       ...(data.projects || []).map(item => ({ ...item, source: 'project', start: item.starts_on, end: item.ends_on })),
     ].sort((a, b) => a.start.localeCompare(b.start) ||
@@ -94,7 +95,10 @@ const workspaceAgenda = (() => {
       title = element('a', item.title);
       title.href = '/?' + new URLSearchParams({ appointment: item.id, date: item.start_date });
     } else if (item.source === 'task') {
-      title = button(item.title, () => workspaceBoard.openTask(item.id).catch(error => { status.textContent = error.message; }));
+      title = button(item.title, () => {
+        if (item.assigned) workspaceBoard.viewTeam(item.id);
+        else workspaceBoard.openTask(item.id).catch(error => { status.textContent = error.message; });
+      });
     } else if (item.source === 'project') {
       title = button(item.title, () => workspaceBoard.viewProject(item.project_id));
     } else if (item.source === 'personal') {

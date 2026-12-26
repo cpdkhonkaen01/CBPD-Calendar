@@ -87,6 +87,19 @@ small{display:block;margin-top:.3rem}
 .note-toolbar{margin-bottom:.35rem}
 #note-form details,#notification-settings{margin:.75rem 0}
 .notice-read{opacity:.75}
+.report-card{border:1px solid #8aaa9e;border-radius:.55rem;padding:.65rem}
+.report-table{overflow-x:auto;margin:.75rem 0}
+.report-table table{width:100%;border-collapse:collapse}
+.report-table th,.report-table td{text-align:start;padding:.45rem .6rem;border-bottom:1px solid #8aaa9e}
+.report-bar-row{display:grid;grid-template-columns:minmax(6rem,1fr) minmax(4rem,3fr) 3rem;align-items:center;gap:.4rem;margin:.35rem 0}
+.report-bar-row progress{width:100%}
+@media print{
+  body.print-workspace-report{background:white;color:black}
+  body.print-workspace-report *{visibility:hidden}
+  body.print-workspace-report .print-target,body.print-workspace-report .print-target *{visibility:visible}
+  body.print-workspace-report .print-target{position:absolute;inset:0;padding:0;width:100%}
+  body.print-workspace-report .print-target button{display:none}
+}
 @media(prefers-color-scheme:dark){.budget-warning{color:#ffb083}}
 main:has(#task-kanban:not([hidden])){width:min(100% - 2rem,92rem)}
 #holidays-admin{margin:1rem 0}

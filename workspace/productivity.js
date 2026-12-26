@@ -7,7 +7,7 @@ const workspaceProductivity = (() => {
   const labels = { notes: 'บันทึก', tasks: 'ภาระงาน', events: 'นัดหมายส่วนตัว', projects: 'โครงการ', group: 'ปฏิทินกลุ่มและไฟล์แนบ' };
   const noteKinds = { note: 'บันทึก', meeting: 'บันทึกการประชุม', sticky: 'โน้ตเตือนใจ' };
   const notifyKinds = { daily: 'สรุปรายวัน', weekly: 'สรุปรายสัปดาห์', deadline: 'กำหนดส่ง', overdue: 'เกินกำหนด',
-    event: 'นัดหมาย', project: 'โครงการ', test: 'ทดสอบ' };
+    event: 'นัดหมาย', project: 'โครงการ', test: 'ทดสอบ', assigned: 'งานที่มอบหมาย' };
   const timestamp = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
   let generation = 0, noteRequest = 0, searchRequest = 0, notifyRequest = 0, taskPage = 0, notificationPage = 0;
   let autoTimer, searchTimer, edit, currentNote, directory, notificationSettingsLoaded = false;
@@ -351,6 +351,7 @@ const workspaceProductivity = (() => {
     if (['overdue', 'deadline'].includes(item.kind)) return openTask(item.target_id);
     if (item.kind === 'project') return workspaceBoard.viewProject(item.target_id);
     if (item.kind === 'event') return workspaceBoard.viewDate(item.target_day, 'personal', item.summary || '');
+    if (item.kind === 'assigned') return workspaceBoard.viewTeam(item.target_id);
     if (item.kind === 'test') return loadNotifications(false);
     document.getElementById('nav-dashboard').click();
   }

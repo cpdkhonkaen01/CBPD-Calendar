@@ -7,6 +7,7 @@ import { calendarWrite } from "./calendar.ts";
 import { workspaceAgenda } from "./agenda.ts";
 import { workspaceProjects } from "./projects.ts";
 import { workspaceProductivity } from "./productivity.ts";
+import { workspaceTeam } from "./team.ts";
 
 type AuthAccount = { id: string; email: string };
 type CodePurpose = "activation" | "recovery";
@@ -201,6 +202,9 @@ async function handle(request: Request) {
   if (typeof body.action === "string" && (body.action.startsWith("note-") ||
     body.action.startsWith("notification-") || body.action === "global-search")) {
     return await workspaceProductivity(request, body);
+  }
+  if (typeof body.action === "string" && (body.action.startsWith("team-") || body.action === "performance-report")) {
+    return await workspaceTeam(request, body);
   }
 
   const person = typeof body.person === "string" ? body.person : "";

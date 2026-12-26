@@ -47,7 +47,8 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
           u.host === "example.org" &&
           ["/", "/calendar-push.js", "/web-reminders.js", "/install-app.js",
             "/workspace/", "/workspace/session.js", "/workspace/workspace.js", "/workspace/board.js",
-            "/workspace/agenda.js", "/workspace/projects.js", "/workspace/productivity.js", "/workspace/workspace.css"]
+            "/workspace/agenda.js", "/workspace/projects.js", "/workspace/productivity.js", "/workspace/report-export.js",
+            "/workspace/team.js", "/workspace/workspace.css"]
             .includes(u.pathname)
         ) {
           return r.fulfill({
@@ -105,6 +106,10 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
             if (action === "project-list") json.items = [];
             if (action === "note-list") json.notes = [];
             if (action === "notification-list") Object.assign(json, { unread: 1, items: [] });
+            if (action === "team-list") Object.assign(json, { tasks: [], manager: false });
+            if (action === "performance-report") Object.assign(json, { from: "2026-10-01", to: "2027-09-30",
+              person: "เจ้าหน้าที่ทดสอบ", projects: [], total: 0, overdue: 0, done: 0, assigned: 0, open: 0,
+              groupCount: 0, with_deadline: 0, kpis: 0, kpis_achieved: 0 });
             if (action === "task-create") personalTask = r.request().postDataJSON();
             if (action === "task-status") personalTask.status = r.request().postDataJSON().status;
             if (action === "task-archive") personalTask = undefined;
@@ -238,6 +243,14 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       assert.equal(await page.inputValue("#note-content"), "**บันทึกทดสอบ**");
       await page.click("#nav-notifications");
       await page.getByText("ไม่มีการแจ้งเตือนในรายการนี้").waitFor();
+      await page.click("#nav-team");
+      await page.getByText("ยังไม่มีงานที่มอบหมาย").waitFor();
+      assert.equal(await page.locator("#team-add").isVisible(), false);
+      await page.click("#nav-performance");
+      await page.getByRole("button", { name: "ดาวน์โหลด Excel" }).waitFor();
+      const excelPromise = page.waitForEvent("download");
+      await page.click("#performance-excel");
+      assert.match((await excelPromise).suggestedFilename(), /\.xlsx$/);
       await page.click("#nav-tasks");
       await page.click("#task-add");
       await page.fill("#task-title", "งานส่วนตัวทดสอบ");

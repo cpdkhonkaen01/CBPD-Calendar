@@ -135,7 +135,7 @@ export async function workspaceProductivity(request: Request, body: Row) {
     const page = integer(body.page ?? 0, 0, 10000);
     const query: Row = { ...active, order: "created_at.desc,id", offset: 25 * page, limit: 26 };
     if (body.unread === true) query.read_at = "is.null";
-    if (["daily", "weekly", "deadline", "overdue", "event", "project", "test"].includes(type)) query.kind = "eq." + type;
+    if (["daily", "weekly", "deadline", "overdue", "event", "project", "test", "assigned"].includes(type)) query.kind = "eq." + type;
     const [items, unread] = await Promise.all([
       resource<Row[]>("workspace_notifications", query),
       resource<Row[]>("workspace_notifications", { ...active, read_at: "is.null", select: "id", limit: 100 }),

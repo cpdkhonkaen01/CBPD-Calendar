@@ -224,7 +224,7 @@ const workspaceBoard = (() => {
   }
 
   function switchPanel(panel) {
-    for (const name of ['dashboard', 'tasks', 'calendar', 'planner', 'projects', 'notes', 'notifications']) {
+    for (const name of ['dashboard', 'tasks', 'calendar', 'planner', 'projects', 'notes', 'notifications', 'team', 'performance']) {
       byId(name + '-panel').hidden = name !== panel;
       byId('nav-' + name).setAttribute('aria-pressed', String(name === panel));
     }
@@ -287,6 +287,8 @@ const workspaceBoard = (() => {
     switchPanel('notifications');
     workspaceProductivity.loadNotifications();
   });
+  byId('nav-team').addEventListener('click', () => { switchPanel('team'); workspaceTeam.browse(); });
+  byId('nav-performance').addEventListener('click', () => { switchPanel('performance'); workspaceTeam.loadReport(); });
   byId('task-add').addEventListener('click', () => showForm());
   byId('task-cancel').addEventListener('click', closeForm);
   filter.addEventListener('change', () => showTasks());
@@ -319,6 +321,7 @@ const workspaceBoard = (() => {
     workspaceAgenda.clear();
     workspaceProjects.clear();
     workspaceProductivity.clear();
+    workspaceTeam.clear();
     switchPanel('dashboard');
     renderAgenda();
   }
@@ -332,6 +335,7 @@ const workspaceBoard = (() => {
   }
 
   return { open, clear,
+    viewTeam: id => { switchPanel('team'); workspaceTeam.detail(id); },
     viewNote: id => { switchPanel('notes'); workspaceProductivity.noteDetail(id); },
     viewDate: (day, source, title) => {
       switchPanel('calendar');
