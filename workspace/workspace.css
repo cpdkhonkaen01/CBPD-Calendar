@@ -35,6 +35,40 @@ small{display:block;margin-top:.3rem}
 #task-form .account-actions{margin-top:.75rem}
 #task-notes{color:inherit;font:inherit;background:transparent;border:1px solid #75978a;border-radius:.45rem;padding:.6rem .75rem;width:100%;resize:vertical}
 #board-status:empty{display:none}
+.editor{border:1px solid #8aaa9e;border-radius:.75rem;padding:1rem;margin:.75rem 0}
+.editor h3{margin-top:0}
+.editor textarea{display:block;color:inherit;font:inherit;background:transparent;border:1px solid #75978a;border-radius:.45rem;padding:.6rem .75rem;width:100%;resize:vertical}
+.editor .account-actions,#holiday-form button{margin-top:.75rem}
+.agenda-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;margin:1rem 0}
+.agenda-grid .agenda-day{border:1px solid #8aaa9e;border-radius:.45rem;min-width:0;padding:.2rem}
+.agenda-grid .agenda-day.today{border:2px solid #309778}
+.agenda-grid .agenda-day.other-month{border-style:dashed}
+.agenda-day > button{padding:0;width:100%;min-width:0}
+.agenda-compact{list-style:none;margin:.2rem 0 0;padding:0;font-size:.8rem}
+.agenda-compact li{margin:.2rem 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agenda-entry{border-inline-start:.22rem solid #779683;padding-inline-start:.3rem!important;min-width:0}
+.agenda-entry.personal{border-inline-start-color:#a48ae8}
+.agenda-entry.group{border-inline-start-color:#4289db}
+.agenda-entry.task{border-inline-start-color:#d79542}
+.agenda-entry.late{border-inline-start-color:#de6565}
+.agenda-entry button{border:0;padding:.1rem 0;text-align:start;text-decoration:underline;color:inherit}
+.agenda-compact button,.agenda-compact a{display:block;max-width:100%;min-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-check{margin:.15rem 0 .45rem}
+.kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(12rem,1fr);gap:.5rem;overflow-x:auto;margin:.75rem 0;padding:.25rem}
+.kanban-lane{padding:.55rem;border:1px solid #8aaa9e;border-radius:.55rem;min-width:0}
+.kanban-lane h3{font-size:1rem;margin:.25rem 0}
+.kanban-lane:focus-within{border-color:#309778}
+main:has(#task-kanban:not([hidden])){width:min(100% - 2rem,92rem)}
+#holidays-admin{margin:1rem 0}
+#holidays-admin summary{cursor:pointer}
+[draggable="true"]{cursor:grab}
+main:has(#calendar-panel:not([hidden])){width:min(100% - 1rem,66rem)}
+@media(max-width:540px){
+  main:has(#calendar-panel:not([hidden])) #workspace-home{padding:.7rem}
+  .agenda-grid{gap:.15rem}
+  .agenda-grid .agenda-day{padding:.1rem}
+  .agenda-compact{font-size:.7rem}
+}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid #b06a0b;outline-offset:3px}
 @media(prefers-color-scheme:dark){

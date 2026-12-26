@@ -2,6 +2,8 @@ const workspaceBoard = (() => {
   const byId = id => document.getElementById(id);
   const taskForm = byId('task-form');
   const filter = byId('task-filter');
+  const taskView = byId('task-view');
+  const priorityFilter = byId('task-priority-filter');
   const status = byId('board-status');
   const statusLabels = {
     todo: 'รอดำเนินการ', doing: 'กำลังดำเนินการ', review: 'รอตรวจ', done: 'เสร็จแล้ว',
@@ -18,7 +20,10 @@ const workspaceBoard = (() => {
   let draftId;
 
   for (const [value, text] of Object.entries(statusLabels)) byId('task-status').add(new Option(text, value));
-  for (const [value, text] of Object.entries(priorityLabels)) byId('task-priority').add(new Option(text, value));
+  for (const [value, text] of Object.entries(priorityLabels)) {
+    byId('task-priority').add(new Option(text, value));
+    priorityFilter.add(new Option(text, value));
+  }
 
   function dateLabel(value) {
     return dateFormat.format(new Date(value + 'T00:00:00Z'));
@@ -97,7 +102,22 @@ const workspaceBoard = (() => {
     byId('task-title').focus();
   }
 
-  function taskRow(task) {
+  async function moveTask(task, nextStatus) {
+    if (task.status === nextStatus) return;
+    const current = revision;
+    try {
+      await workspaceClient.call('task-status', { id: task.id, from: task.status, status: nextStatus }, true);
+      if (current !== revision) return;
+      status.textContent = 'อัปเดตสถานะงานแล้ว';
+      await Promise.all([loadTasks(), loadDashboard()]);
+    } catch (error) {
+      if (current !== revision) return;
+      status.textContent = error.message;
+      await loadTasks();
+    }
+  }
+
+  function taskRow(task, kanban = false) {
     const item = document.createElement('li');
     const title = document.createElement('strong');
     title.textContent = task.title;
@@ -138,6 +158,16 @@ const workspaceBoard = (() => {
       }
     });
     actions.append(edit, archive);
+    if (kanban) {
+      item.draggable = true;
+      item.addEventListener('dragstart', event => event.dataTransfer.setData('workspace/task', task.id));
+      const move = document.createElement('select');
+      move.setAttribute('aria-label', 'สถานะของ ' + task.title);
+      for (const [value, text] of Object.entries(statusLabels)) move.add(new Option(text, value));
+      move.value = task.status;
+      move.addEventListener('change', () => { move.disabled = true; moveTask(task, move.value); });
+      actions.append(move);
+    }
     item.append(actions);
     return item;
   }
@@ -145,18 +175,45 @@ const workspaceBoard = (() => {
   async function loadTasks() {
     const sequence = ++taskRequest;
     const list = byId('task-list');
+    const board = byId('task-kanban');
+    const kanban = taskView.value === 'kanban';
     const previous = byId('task-previous');
     const next = byId('task-next');
     previous.hidden = next.hidden = true;
     list.replaceChildren(emptyLine('กำลังโหลดภาระงาน…'));
+    list.hidden = false;
+    board.hidden = true;
+    board.replaceChildren();
     try {
-      const data = await workspaceClient.call('tasks', { filter: filter.value, page }, true);
+      const data = await workspaceClient.call('tasks', { filter: filter.value, priority: priorityFilter.value, page }, true);
       if (sequence !== taskRequest) return;
       if (!data.tasks.length && page > 0) {
         page--;
         return await loadTasks();
       }
-      list.replaceChildren(...(data.tasks.length ? data.tasks.map(taskRow) : [emptyLine('ไม่มีงานในรายการนี้')]));
+      if (kanban && data.tasks.length) {
+        for (const [value, label] of Object.entries(statusLabels)) {
+          const lane = document.createElement('section');
+          lane.className = 'kanban-lane';
+          const heading = document.createElement('h3');
+          heading.textContent = label;
+          const column = document.createElement('ul');
+          column.className = 'workspace-list';
+          column.append(...data.tasks.filter(task => task.status === value).map(task => taskRow(task, true)));
+          lane.append(heading, column);
+          board.append(lane);
+          lane.addEventListener('dragover', event => {
+            if (event.dataTransfer.types.includes('workspace/task')) event.preventDefault();
+          });
+          lane.addEventListener('drop', event => {
+            event.preventDefault();
+            const task = data.tasks.find(task => task.id === event.dataTransfer.getData('workspace/task'));
+            if (task) moveTask(task, value);
+          });
+        }
+        list.hidden = true;
+        board.hidden = false;
+      } else list.replaceChildren(...(data.tasks.length ? data.tasks.map(task => taskRow(task)) : [emptyLine('ไม่มีงานในรายการนี้')]));
       previous.hidden = page === 0;
       next.hidden = !data.hasMore;
     } catch (error) {
@@ -166,18 +223,18 @@ const workspaceBoard = (() => {
     }
   }
 
-  function switchPanel(tasks) {
-    byId('dashboard-panel').hidden = tasks;
-    byId('tasks-panel').hidden = !tasks;
-    byId('nav-dashboard').setAttribute('aria-pressed', String(!tasks));
-    byId('nav-tasks').setAttribute('aria-pressed', String(tasks));
+  function switchPanel(panel) {
+    for (const name of ['dashboard', 'tasks', 'calendar', 'planner']) {
+      byId(name + '-panel').hidden = name !== panel;
+      byId('nav-' + name).setAttribute('aria-pressed', String(name === panel));
+    }
     status.textContent = '';
   }
 
   function showTasks(mode = filter.value) {
     filter.value = mode;
     page = 0;
-    switchPanel(true);
+    switchPanel('tasks');
     return loadTasks();
   }
 
@@ -207,11 +264,21 @@ const workspaceBoard = (() => {
     }
   });
 
-  byId('nav-dashboard').addEventListener('click', () => { switchPanel(false); loadDashboard(); });
+  byId('nav-dashboard').addEventListener('click', () => { switchPanel('dashboard'); loadDashboard(); });
   byId('nav-tasks').addEventListener('click', () => showTasks());
+  byId('nav-calendar').addEventListener('click', () => {
+    switchPanel('calendar');
+    workspaceAgenda.loadCalendar();
+  });
+  byId('nav-planner').addEventListener('click', () => {
+    switchPanel('planner');
+    workspaceAgenda.loadPlanner();
+  });
   byId('task-add').addEventListener('click', () => showForm());
   byId('task-cancel').addEventListener('click', closeForm);
   filter.addEventListener('change', () => showTasks());
+  priorityFilter.addEventListener('change', () => showTasks());
+  taskView.addEventListener('change', loadTasks);
   byId('task-previous').addEventListener('click', () => { page--; loadTasks(); });
   byId('task-next').addEventListener('click', () => { page++; loadTasks(); });
   for (const button of document.querySelectorAll('[data-agenda]')) {
@@ -228,19 +295,31 @@ const workspaceBoard = (() => {
     agendaMode = 'week';
     page = 0;
     filter.value = 'all';
+    taskView.value = 'list';
+    priorityFilter.value = '';
     closeForm();
     byId('task-list').replaceChildren();
+    byId('task-kanban').replaceChildren();
+    byId('task-kanban').hidden = true;
     byId('agenda-list').replaceChildren();
     for (const name of ['today', 'tomorrow', 'open', 'overdue', 'done']) byId('count-' + name).textContent = '—';
-    switchPanel(false);
+    workspaceAgenda.clear();
+    switchPanel('dashboard');
     renderAgenda();
   }
 
-  function open() {
+  function open(profile) {
     clear();
+    workspaceAgenda.setAdmin(profile.role === 'admin');
     byId('agenda-list').replaceChildren(emptyLine('กำลังโหลดงานกลุ่ม…'));
     return loadDashboard();
   }
 
-  return { open, clear };
+  return { open, clear, openTask: async id => {
+    const current = revision;
+    await showTasks('all');
+    if (current !== revision) return;
+    const { task } = await workspaceClient.call('task-detail', { id }, true);
+    if (current === revision && !byId('tasks-panel').hidden) showForm(task);
+  } };
 })();

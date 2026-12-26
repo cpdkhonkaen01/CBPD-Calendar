@@ -4,6 +4,7 @@ import {
 } from "../_shared/workspace.ts";
 import { workspaceTasks } from "./tasks.ts";
 import { calendarWrite } from "./calendar.ts";
+import { workspaceAgenda } from "./agenda.ts";
 
 type AuthAccount = { id: string; email: string };
 type CodePurpose = "activation" | "recovery";
@@ -170,10 +171,25 @@ async function handle(request: Request) {
       ) };
     case "calendar-write":
       return await calendarWrite(request, body);
+    case "agenda":
+    case "event-create":
+    case "event-update":
+    case "event-archive":
+    case "holiday-save":
+    case "holiday-delete":
+    case "plan-list":
+    case "plan-create":
+    case "plan-update":
+    case "plan-complete":
+    case "plan-reorder":
+    case "plan-delete":
+      return await workspaceAgenda(request, body);
     case "change-password":
       return await changePassword(request, body);
     case "dashboard":
     case "tasks":
+    case "task-detail":
+    case "task-status":
     case "task-create":
     case "task-update":
     case "task-archive":

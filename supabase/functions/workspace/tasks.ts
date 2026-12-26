@@ -53,6 +53,7 @@ export async function workspaceTasks(request: Request, body: Record<string, unkn
     if (body.filter === "open" || body.filter === "overdue") query.set("status", open);
     if (body.filter === "done") query.set("status", "eq.done");
     if (body.filter === "overdue") query.set("due_on", "lt." + bangkok.format(new Date()));
+    if (priorities.includes(String(body.priority))) query.set("priority", "eq." + body.priority);
     query.set("order", "due_on.asc.nullslast,created_at.desc,id");
     query.set("limit", String(pageSize + 1));
     query.set("offset", String(page * pageSize));
@@ -62,6 +63,22 @@ export async function workspaceTasks(request: Request, body: Record<string, unkn
 
   if (typeof body.id !== "string" || !uuidPattern.test(body.id)) {
     throw new WorkspaceError(400, "รหัสงานไม่ถูกต้อง");
+  }
+  if (body.action === "task-detail") {
+    query.set("id", "eq." + body.id);
+    const [task] = await api<Task[]>("/rest/v1/workspace_tasks?" + query, caller);
+    if (!task) throw new WorkspaceError(404, "ไม่พบงานในรายการของคุณ");
+    return { success: true, task };
+  }
+  if (body.action === "task-status") {
+    const status = String(body.status), from = String(body.from);
+    if (!statuses.includes(status) || !statuses.includes(from)) throw new WorkspaceError(400, "สถานะงานไม่ถูกต้อง");
+    query.set("id", "eq." + body.id);
+    query.set("status", "eq." + from);
+    const [task] = await api<Task[]>("/rest/v1/workspace_tasks?" + query,
+      { ...caller, method: "PATCH", prefer: "return=representation", body: { status } });
+    if (!task) throw new WorkspaceError(409, "ปรับสถานะไม่ได้ กรุณาตรวจรายการล่าสุด");
+    return { success: true, task };
   }
   if (body.action === "task-create") {
     const changes = taskInput(body);

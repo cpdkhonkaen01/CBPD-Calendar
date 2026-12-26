@@ -100,6 +100,9 @@ const publicRows = await request('/rest/v1/calendar_tasks?select=id,attachments&
 assert.equal(publicRows[0].attachments[0].name, 'fixture.pdf');
 assert.equal((await edge('dashboard', {}, memberSession)).group.appointments[0].id, id);
 assert.equal((await edge('dashboard', {}, adminSession)).group.appointments.length, 0);
+assert.equal((await edge('agenda', { from: today, to: today, group: 'mine' }, memberSession)).group[0].id, id);
+assert.equal((await edge('agenda', { from: today, to: today, group: 'mine' }, adminSession)).group.length, 0);
+assert.equal((await edge('agenda', { from: today, to: today, group: 'team' }, adminSession)).group[0].id, id);
 const publishedFile = await fetch(new URL('/storage/v1/object/public/calendar-attachments/' + upload.path, base));
 assert.ok(publishedFile.ok, 'Public file was not readable');
 assert.equal(await publishedFile.text(), await pdf.text());
@@ -122,6 +125,47 @@ await edge('recover', { person: member.id, code: recoveryCode, password: recover
 await edge('me', {}, changedSession, 401);
 const recoveredSession = (await edge('login', { person: member.id, password: recoveredPassword })).session.access_token;
 assert.equal((await edge('tasks', {}, recoveredSession)).tasks[0].id, personal);
+const series = crypto.randomUUID();
+const weekly = { id: series, title: 'Private weekly', starts_on: '2027-01-01', ends_on: '2027-01-01',
+  start_time: '10:00', end_time: '11:30', repeat_rule: 'weekly', repeat_until: '2027-01-20' };
+await edge('event-create', weekly, recoveredSession);
+await edge('event-create', weekly, recoveredSession);
+await edge('event-update', { ...weekly, title: 'Inaccessible' }, adminSession, 404);
+await edge('event-create', { ...weekly, starts_on: '2027-02-29' }, recoveredSession, 400);
+const range = { from: '2027-01-07', to: '2027-02-01', group: 'hide' };
+assert.deepEqual((await edge('agenda', range, recoveredSession)).personal.map(item => item.occurrence_start),
+  ['2027-01-08', '2027-01-15']);
+assert.equal((await edge('agenda', range, adminSession)).personal.length, 0);
+assert.equal((await request('/rest/v1/workspace_events?select=id&id=eq.' + series, { token: adminSession })).length, 0);
+await edge('holiday-save', { holiday_on: '2027-01-18', title: 'Fixture holiday' }, recoveredSession, 403);
+await edge('holiday-save', { holiday_on: '2027-01-18', title: 'Fixture holiday' }, adminSession);
+assert.equal((await edge('agenda', range, recoveredSession)).holidays[0].holiday_on, '2027-01-18');
+await edge('holiday-delete', { holiday_on: '2027-01-18' }, adminSession);
+await edge('event-archive', { id: series }, recoveredSession);
+assert.equal((await edge('agenda', range, recoveredSession)).personal.length, 0);
+
+const monday = '2027-01-18';
+const block = { id: crypto.randomUUID(), task_id: personal, planned_on: monday, start_time: '09:00', minutes: 90 };
+const manual = { id: crypto.randomUUID(), title: 'Daily follow-up', planned_on: monday };
+await edge('plan-create', block, adminSession, 404);
+await edge('plan-create', block, recoveredSession);
+await edge('plan-create', { ...block, id: crypto.randomUUID() }, recoveredSession, 409);
+await edge('plan-create', manual, recoveredSession);
+await edge('plan-reorder', { planned_on: monday, ids: [manual.id, block.id] }, recoveredSession);
+const savedPlan = (await edge('plan-list', { planned_on: monday }, recoveredSession)).items;
+assert.deepEqual(savedPlan.map(item => item.id), [manual.id, block.id]);
+assert.equal(savedPlan[1].task.title, 'Private fixture');
+assert.equal((await edge('plan-list', { planned_on: monday }, adminSession)).items.length, 0);
+await edge('plan-complete', { id: block.id, done: true }, recoveredSession);
+assert.equal((await edge('task-detail', { id: personal }, recoveredSession)).task.status, 'done');
+await edge('plan-update', { ...manual, planned_on: '2027-01-19' }, recoveredSession);
+await edge('plan-delete', { id: block.id }, recoveredSession);
+assert.equal((await edge('plan-list', { planned_on: monday }, recoveredSession)).items.length, 0);
+assert.equal((await edge('plan-list', { planned_on: '2027-01-19' }, recoveredSession)).items[0].id, manual.id);
+assert.equal((await edge('task-detail', { id: personal }, recoveredSession)).task.id, personal);
+await edge('task-status', { id: personal, from: 'done', status: 'review' }, adminSession, 409);
+await edge('task-status', { id: personal, from: 'todo', status: 'review' }, recoveredSession, 409);
+assert.equal((await edge('task-status', { id: personal, from: 'done', status: 'review' }, recoveredSession)).task.status, 'review');
 for (const token of [anon, recoveredSession]) {
   for (const name of ['workspace_password_key', 'workspace_clear_password_attempts']) {
     const denied = await fetch(new URL('/rest/v1/rpc/' + name, base), {

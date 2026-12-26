@@ -46,7 +46,8 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
         if (
           u.host === "example.org" &&
           ["/", "/calendar-push.js", "/web-reminders.js", "/install-app.js",
-            "/workspace/", "/workspace/session.js", "/workspace/workspace.js", "/workspace/board.js", "/workspace/workspace.css"]
+            "/workspace/", "/workspace/session.js", "/workspace/workspace.js", "/workspace/board.js",
+            "/workspace/agenda.js", "/workspace/workspace.css"]
             .includes(u.pathname)
         ) {
           return r.fulfill({
@@ -97,7 +98,12 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
               json.counts = { open: personalTask ? 1 : 0, overdue: 0, done: 0 };
             }
             if (action === "tasks") json.tasks = personalTask ? [personalTask] : [];
+            if (action === "agenda") Object.assign(json, {
+              personal: [], tasks: [], holidays: [], group: [],
+            });
+            if (action === "plan-list") json.items = [];
             if (action === "task-create") personalTask = r.request().postDataJSON();
+            if (action === "task-status") personalTask.status = r.request().postDataJSON().status;
             if (action === "task-archive") personalTask = undefined;
           }
           if (action === "key") json.publicKey = "B" + "A".repeat(86);
@@ -202,11 +208,27 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       assert.equal(recovered, true);
       assert.equal(await page.evaluate(() => workspaceClient.hasSession()), true);
       await page.getByRole("link", { name: "งานกลุ่มจำลอง" }).waitFor();
+      await page.click("#nav-calendar");
+      await page.locator(".agenda-grid").waitFor();
+      assert.equal(await page.locator(".agenda-day").count(), 42);
+      assert.ok(await page.locator("#calendar-content").evaluate(el => el.scrollWidth <= el.clientWidth));
+      await page.click("#event-add");
+      await page.locator("#event-form").waitFor();
+      await page.click("#event-cancel");
+      await page.click("#nav-planner");
+      await page.getByText("ยังไม่มีรายการในแผนวันนี้").waitFor();
+      await page.click("#plan-add");
+      await page.locator("#plan-form").waitFor();
+      await page.click("#plan-cancel");
       await page.click("#nav-tasks");
       await page.click("#task-add");
       await page.fill("#task-title", "งานส่วนตัวทดสอบ");
       await page.click("#task-save");
       await page.getByText("งานส่วนตัวทดสอบ", { exact: true }).waitFor();
+      await page.selectOption("#task-view", "kanban");
+      await page.getByLabel("สถานะของ งานส่วนตัวทดสอบ").selectOption("doing");
+      await page.getByText("อัปเดตสถานะงานแล้ว").waitFor();
+      assert.equal(personalTask.status, "doing");
       page.once("dialog", dialog => dialog.accept());
       await page.getByRole("button", { name: "ลบงาน", exact: true }).click();
       await page.getByText("ไม่มีงานในรายการนี้").waitFor();

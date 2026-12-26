@@ -8,6 +8,7 @@
   <link rel="icon" href="/icons/calendar-192.png">
   <link rel="stylesheet" href="/workspace/workspace.css">
   <script src="/workspace/session.js" defer></script>
+  <script src="/workspace/agenda.js" defer></script>
   <script src="/workspace/board.js" defer></script>
   <script src="/workspace/workspace.js" defer></script>
 </head>
@@ -53,6 +54,8 @@
       <nav class="tabs workspace-navigation" aria-label="หน้าพื้นที่ของฉัน">
         <button id="nav-dashboard" type="button" aria-pressed="true">สรุปงาน</button>
         <button id="nav-tasks" type="button" aria-pressed="false">ภาระงานส่วนตัว</button>
+        <button id="nav-calendar" type="button" aria-pressed="false">ปฏิทิน</button>
+        <button id="nav-planner" type="button" aria-pressed="false">แผนรายวัน</button>
       </nav>
       <div id="dashboard-panel">
         <div class="dashboard-grid">
@@ -89,18 +92,124 @@
             <button type="button" id="task-cancel">ยกเลิก</button>
           </div>
         </form>
-        <label for="task-filter">แสดงงาน</label>
-        <select id="task-filter">
-          <option value="all">ทั้งหมด</option>
-          <option value="open">งานค้าง</option>
-          <option value="overdue">เกินกำหนด</option>
-          <option value="done">เสร็จแล้ว</option>
-        </select>
+        <div class="task-fields">
+          <label>แสดงงาน <select id="task-filter">
+            <option value="all">ทั้งหมด</option>
+            <option value="open">งานค้าง</option>
+            <option value="overdue">เกินกำหนด</option>
+            <option value="done">เสร็จแล้ว</option>
+          </select></label>
+          <label>มุมมองงาน <select id="task-view">
+            <option value="list">รายการ</option>
+            <option value="kanban">Kanban</option>
+          </select></label>
+          <label>ความสำคัญ <select id="task-priority-filter"><option value="">ทุกระดับ</option></select></label>
+        </div>
         <ul class="workspace-list" id="task-list"></ul>
+        <div id="task-kanban" class="kanban" hidden></div>
         <div class="account-actions">
           <button type="button" id="task-previous" hidden>ก่อนหน้า</button>
           <button type="button" id="task-next" hidden>ถัดไป</button>
         </div>
+      </div>
+      <div id="calendar-panel" hidden>
+        <div class="section-heading">
+          <h2>ปฏิทินของฉัน</h2>
+          <button id="event-add" class="primary" type="button">เพิ่มนัดหมาย</button>
+        </div>
+        <div class="task-fields">
+          <label>วันที่ <input id="calendar-day" type="date" required></label>
+          <label>มุมมอง <select id="calendar-view">
+            <option value="month">เดือน</option><option value="week">สัปดาห์</option>
+            <option value="day">วัน</option><option value="agenda">รายการ 30 วัน</option>
+          </select></label>
+          <label>งานกลุ่ม <select id="calendar-group">
+            <option value="mine">ที่ฉันรับผิดชอบ</option><option value="team">ทั้งหมด</option><option value="hide">ซ่อน</option>
+          </select></label>
+        </div>
+        <div class="account-actions">
+          <button id="calendar-previous" type="button">ก่อนหน้า</button>
+          <button id="calendar-today" type="button">วันนี้</button>
+          <button id="calendar-next" type="button">ถัดไป</button>
+        </div>
+        <div class="task-fields">
+          <label>ค้นหา <input id="calendar-search" type="search" maxlength="120" placeholder="ชื่อ หมวด หรือสถานที่"></label>
+          <label>ประเภท <select id="calendar-source">
+            <option value="all">ทุกประเภท</option><option value="personal">นัดหมายส่วนตัว</option>
+            <option value="group">งานกลุ่ม</option><option value="task">กำหนดส่ง</option><option value="holiday">วันหยุด</option>
+          </select></label>
+        </div>
+        <form id="event-form" class="editor" hidden>
+          <h3 id="event-form-title">เพิ่มนัดหมายส่วนตัว</h3>
+          <label>ชื่อนัดหมาย <input name="title" required maxlength="200"></label>
+          <div class="task-fields">
+            <label>เริ่มวันที่ <input name="starts_on" type="date" required></label>
+            <label>ถึงวันที่ <input name="ends_on" type="date" required></label>
+          </div>
+          <label class="checkbox"><input name="all_day" type="checkbox"> ทั้งวัน</label>
+          <div class="task-fields" id="event-times">
+            <label>เริ่มเวลา <input name="start_time" type="time"></label>
+            <label>ถึงเวลา <input name="end_time" type="time"></label>
+          </div>
+          <div class="task-fields">
+            <label>สถานที่ <input name="location" maxlength="300"></label>
+            <label>หมวดหมู่ <input name="category" maxlength="80"></label>
+          </div>
+          <label>รายละเอียด <textarea name="notes" maxlength="3000" rows="3"></textarea></label>
+          <div class="task-fields">
+            <label>เกิดซ้ำ <select name="repeat_rule">
+              <option value="none">ไม่เกิดซ้ำ</option><option value="daily">ทุกวัน</option>
+              <option value="weekly">ทุกสัปดาห์</option><option value="monthly">ทุกเดือน</option>
+              <option value="yearly">ทุกปี</option>
+            </select></label>
+            <label id="repeat-end" hidden>เกิดซ้ำถึงวันที่ <input name="repeat_until" type="date"></label>
+          </div>
+          <div class="account-actions">
+            <button class="primary" type="submit">บันทึกนัดหมาย</button>
+            <button id="event-cancel" type="button">ยกเลิก</button>
+          </div>
+        </form>
+        <div id="calendar-content"></div>
+        <details id="holidays-admin" hidden>
+          <summary>จัดการวันหยุดราชการ</summary>
+          <form id="holiday-form">
+            <label>วันที่ <input name="holiday_on" type="date" required></label>
+            <label>ชื่อวันหยุด <input name="title" required maxlength="120"></label>
+            <button type="submit">บันทึกวันหยุด</button>
+            <button type="button" id="holiday-delete">ลบวันหยุด</button>
+          </form>
+        </details>
+      </div>
+      <div id="planner-panel" hidden>
+        <div class="section-heading">
+          <h2>แผนงานประจำวัน</h2>
+          <button id="plan-add" type="button" class="primary">เพิ่มรายการ</button>
+        </div>
+        <label>วันที่ <input id="plan-day" type="date" required></label>
+        <p id="plan-progress" aria-live="polite"></p>
+        <form id="plan-form" class="editor" hidden>
+          <h3 id="plan-form-title">เพิ่มรายการ</h3>
+          <div id="plan-task-choice">
+            <label>เลือกภาระงาน <select name="task_id"><option value="">เพิ่มรายการใหม่ในแผน</option></select></label>
+            <div class="account-actions">
+              <button id="plan-task-prev" type="button" hidden>งานหน้าก่อน</button>
+              <button id="plan-task-next" type="button" hidden>งานหน้าถัดไป</button>
+            </div>
+          </div>
+          <label id="plan-title-field">ชื่อรายการ <input name="title" maxlength="200"></label>
+          <div class="task-fields">
+            <label>จัดไว้วันที่ <input name="planned_on" type="date" required></label>
+            <label>เริ่มทำเวลา <input name="start_time" type="time"></label>
+            <label>เวลาโดยประมาณ (นาที) <input name="minutes" type="number" min="1" max="1440"></label>
+          </div>
+          <div class="account-actions">
+            <button type="submit" class="primary">บันทึกแผน</button>
+            <button id="plan-cancel" type="button">ยกเลิก</button>
+          </div>
+        </form>
+        <ol id="plan-list" class="workspace-list"></ol>
+        <h3>นัดหมายและกำหนดส่ง</h3>
+        <ul id="plan-agenda" class="workspace-list"></ul>
       </div>
       <p id="board-status" role="status" aria-live="polite"></p>
     </section>

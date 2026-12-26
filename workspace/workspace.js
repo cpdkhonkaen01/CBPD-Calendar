@@ -153,7 +153,7 @@
     byId('sign-out').hidden = byId('workspace-home').hidden = byId('password-settings').hidden = false;
     byId('sign-in').hidden = true;
     showStatus();
-    workspaceBoard.open();
+    workspaceBoard.open(profile);
     if (profile.role === 'admin') {
       byId('account-admin').hidden = false;
       try { await loadAdminDirectory(); } catch (error) { showStatus(error.message); }
