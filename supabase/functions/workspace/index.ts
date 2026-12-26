@@ -11,10 +11,31 @@ type AuthSession = { access_token: string; user: { id: string } };
 const errorCode = () => new WorkspaceError(400, "รหัสเปิดใช้งานไม่ถูกต้องหรือหมดอายุ");
 
 function passwordInput(value: unknown) {
-  if (typeof value !== "string" || value.length < 12 || new TextEncoder().encode(value).length > 72) {
-    throw new WorkspaceError(400, "ตั้งรหัสผ่านอย่างน้อย 12 ตัวอักษรและไม่เกิน 72 ไบต์");
+  if (typeof value !== "string" || value.length > 72 || Array.from(value).length < 5 || new TextEncoder().encode(value).length > 72) {
+    throw new WorkspaceError(400, "ใช้รหัสผ่านอย่างน้อย 5 ตัวอักษร รวมไม่เกิน 72 ไบต์");
   }
   return value;
+}
+
+// Preserve every previously valid credential (the old limit was 12 UTF-16 units).
+// Short credentials use a per-person Vault pepper before Supabase Auth's bcrypt.
+async function authPassword(person: string, value: string, reserveAttempt = false) {
+  if (value.length >= 12) return value;
+  const pepper = await rpc<string | null>("workspace_password_key", { person, reserve_attempt: reserveAttempt });
+  if (!pepper && reserveAttempt) throw new WorkspaceError(429, "ลองรหัสผ่านหลายครั้งแล้ว กรุณาลองอีกครั้งใน 15 นาที");
+  if (!pepper || !/^[a-f0-9]{64}$/.test(pepper)) throw new WorkspaceError(503, "ระบบบัญชียังไม่พร้อมใช้งาน");
+  const bytes = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", bytes.encode(pepper),
+    { name: "HMAC", hash: "SHA-384" }, false, ["sign"]);
+  const digest = await crypto.subtle.sign("HMAC", key, bytes.encode(value));
+  return btoa(String.fromCharCode(...new Uint8Array(digest)));
+}
+
+async function clearAttempts(person: string) {
+  // A cleanup error must not turn an already committed password change into a failure.
+  await rpc("workspace_clear_password_attempts", { person }).catch(() => {
+    console.warn("Workspace attempt counter cleanup failed");
+  });
 }
 
 function randomCode() {
@@ -42,8 +63,8 @@ async function codeHash(person: string, code: string, purpose: CodePurpose = "ac
 async function activate(person: string, code: string, password: string, bootstrap?: string) {
   let claim: string | null;
   if (bootstrap) {
-    if (!/^[0-9a-f]{64}$/.test(bootstrap)) throw errorCode();
-    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("bootstrap:" + person + ":" + bootstrap));
+    if (!/^[0-9a-f]{64}$/.test(bootstrap) || !/^[a-zA-Z0-9]{5}$/.test(code)) throw errorCode();
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("bootstrap:" + person + ":" + bootstrap + ":" + code));
     const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
     claim = await rpc<string | null>("workspace_claim_bootstrap", { person, digest });
   } else {
@@ -64,6 +85,7 @@ async function activate(person: string, code: string, password: string, bootstra
   if (!await rpc<boolean>("workspace_finish_activation", { person, claim, account: account.id })) {
     throw new WorkspaceError(409, "เปิดใช้งานไม่สำเร็จ กรุณาติดต่อผู้ดูแลระบบ");
   }
+  await clearAttempts(person);
   return { success: true };
 }
 
@@ -80,6 +102,7 @@ async function recover(person: string, code: string, password: string) {
   if (!await rpc<boolean>("workspace_finish_recovery", { person, claim, account })) {
     throw new WorkspaceError(409, "กู้บัญชีไม่สำเร็จ กรุณาติดต่อผู้ดูแลระบบ");
   }
+  await clearAttempts(person);
   return { success: true };
 }
 
@@ -105,7 +128,7 @@ async function changePassword(request: Request, body: Record<string, unknown>) {
   if (!account || account.id !== person.user_id) throw new WorkspaceError(409, "บัญชียังไม่พร้อมเปลี่ยนรหัสผ่าน");
   let proof: AuthSession;
   try {
-    proof = await authenticate(account.email, current);
+    proof = await authenticate(account.email, await authPassword(person.id, current, true));
   } catch (error) {
     if (wasAuthRejected(error)) throw new WorkspaceError(400, "รหัสผ่านปัจจุบันไม่ถูกต้อง");
     throw error;
@@ -113,11 +136,12 @@ async function changePassword(request: Request, body: Record<string, unknown>) {
   if (proof.user?.id !== account.id) throw new WorkspaceError(403, "บัญชีไม่ตรงกับผู้ใช้งาน");
   try {
     await api("/auth/v1/user", {
-      method: "PUT", usePublicKey: true, bearer: proof.access_token, body: { password },
+      method: "PUT", usePublicKey: true, bearer: proof.access_token, body: { password: await authPassword(person.id, password) },
     });
     if (!await rpc<boolean>("workspace_password_changed", { person: person.id, account: account.id })) {
       throw new WorkspaceError(409, "บันทึกสถานะบัญชีไม่สำเร็จ กรุณาเข้าสู่ระบบอีกครั้ง");
     }
+    await clearAttempts(person.id);
   } finally {
     await api("/auth/v1/logout?scope=local", {
       method: "POST", usePublicKey: true, bearer: proof.access_token,
@@ -189,10 +213,10 @@ async function handle(request: Request) {
       return { success: true };
     }
     case "activate":
-      return await activate(person, String(body.code ?? ""), passwordInput(body.password),
+      return await activate(person, String(body.code ?? ""), await authPassword(person, passwordInput(body.password)),
         typeof body.bootstrap === "string" ? body.bootstrap : undefined);
     case "recover":
-      return await recover(person, String(body.code ?? ""), passwordInput(body.password));
+      return await recover(person, String(body.code ?? ""), await authPassword(person, passwordInput(body.password)));
     case "login": {
       const password = body.password;
       if (typeof password !== "string" || !password || password.length > 256) {
@@ -201,8 +225,10 @@ async function handle(request: Request) {
       const [account] = await rpc<AuthAccount[]>("workspace_login_account", { person });
       try {
         // Perform the same Auth request for a name whose account is still pending.
-        const session = await authenticate(account?.email ?? ("staff-" + person + "@workspace.invalid"), password);
+        const credential = await authPassword(person, password, true);
+        const session = await authenticate(account?.email ?? ("staff-" + person + "@workspace.invalid"), credential);
         if (!account) throw new WorkspaceError(401, "เข้าสู่ระบบไม่ได้");
+        if (password.length < 12) await clearAttempts(person);
         return { success: true, session };
       } catch (error) {
         if (wasAuthRejected(error)) {

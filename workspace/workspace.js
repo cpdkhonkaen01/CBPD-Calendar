@@ -22,20 +22,26 @@
     const needsCode = mode !== 'login';
     const recovery = mode === 'recovery';
     const firstAdmin = mode === 'activation' && !!bootstrap;
-    byId('activation-fields').hidden = !needsCode || firstAdmin;
+    byId('activation-fields').hidden = !needsCode;
     byId('confirmation-fields').hidden = !needsCode;
     for (const name of ['login', 'activation', 'recovery']) {
       byId(name + '-mode').setAttribute('aria-pressed', String(name === mode));
     }
-    byId('activation-code').required = needsCode && !firstAdmin;
+    const codeInput = byId('activation-code');
+    codeInput.required = needsCode;
+    codeInput.type = firstAdmin ? 'password' : 'text';
+    codeInput.inputMode = firstAdmin ? 'text' : 'numeric';
+    codeInput.maxLength = firstAdmin ? 5 : 6;
+    codeInput.pattern = firstAdmin ? '[A-Za-z0-9]{5}' : '[0-9]{6}';
     byId('confirmation').required = needsCode;
     personSelect.disabled = firstAdmin;
     byId('activation-code').value = byId('confirmation').value = byId('password').value = '';
     byId('password').autocomplete = needsCode ? 'new-password' : 'current-password';
-    byId('password').minLength = needsCode ? 12 : 0;
+    byId('password').minLength = needsCode ? byId('confirmation').minLength : 0;
     byId('password-label').textContent = needsCode ? 'ตั้งรหัสผ่าน' : 'รหัสผ่าน';
-    byId('code-label').textContent = recovery ? 'รหัสกู้บัญชี 6 หลัก' : 'รหัสเปิดใช้งาน 6 หลัก';
-    byId('code-help').textContent = recovery
+    byId('code-label').textContent = firstAdmin ? 'รหัสเปิดใช้งานผู้ดูแล 5 ตัว' :
+      recovery ? 'รหัสกู้บัญชี 6 หลัก' : 'รหัสเปิดใช้งาน 6 หลัก';
+    byId('code-help').textContent = firstAdmin ? 'กรอกรหัสที่ได้รับพร้อมลิงก์ส่วนตัว แล้วตั้งรหัสผ่านของคุณเอง' : recovery
       ? 'ติดต่อผู้ดูแลระบบเพื่อยืนยันตัวตนและรับรหัสกู้บัญชีเป็นการส่วนตัว สำหรับบัญชีผู้ดูแลให้ติดต่อผู้ดูแล Supabase'
       : 'ขอรหัสเปิดใช้งานจากผู้ดูแลระบบ';
     submit.textContent = recovery ? 'ตั้งรหัสผ่านใหม่' : needsCode ? 'เปิดใช้งานบัญชี' : 'เข้าสู่ระบบ';

@@ -46,15 +46,21 @@ const registration = await fetch(new URL('/auth/v1/signup', base), {
   body: JSON.stringify({ email: 'visitor@example.com', password: 'Visitor local pass 105!' }),
 });
 assert.equal(registration.ok, false, 'Public Auth registration must be disabled');
-const adminPassword = 'Local admin pass 102!';
+const adminPassword = 'Ts2!9';
 const bootstrap = randomBytes(32).toString('hex');
-const digest = createHash('sha256').update('bootstrap:' + admin.id + ':' + bootstrap).digest('hex');
+const setupCode = 'Z9bty';
+const digest = createHash('sha256').update('bootstrap:' + admin.id + ':' + bootstrap + ':' + setupCode).digest('hex');
 assert.equal(await request('/rest/v1/rpc/workspace_prepare_first_admin', {
   method: 'POST', key: service, body: { person: admin.id, digest },
 }), true);
 await edge('activate', { person: admin.id, code: '123456', password: adminPassword }, undefined, 400);
-await edge('activate', { person: admin.id, bootstrap, password: adminPassword });
-await edge('activate', { person: admin.id, bootstrap, password: adminPassword }, undefined, 400);
+const setup = { person: admin.id, bootstrap, code: setupCode, password: adminPassword };
+await edge('activate', { ...setup, code: '' }, undefined, 400);
+await edge('activate', { ...setup, code: 'wrong' }, undefined, 400);
+await edge('activate', { ...setup, bootstrap: undefined }, undefined, 400);
+await edge('activate', { ...setup, password: adminPassword.slice(1) }, undefined, 400);
+await edge('activate', setup);
+await edge('activate', setup, undefined, 400);
 assert.equal(await request('/rest/v1/rpc/workspace_prepare_first_admin', {
   method: 'POST', key: service, body: { person: member.id, digest },
 }), false);
@@ -102,16 +108,32 @@ await edge('calendar-write', { operation: 'delete', payload: { id } }, memberSes
 assert.equal((await request('/rest/v1/calendar_tasks?select=id&id=eq.' + id)).length, 0);
 
 await edge('change-password', { currentPassword: 'Wrong current pass!', password: 'Changed local pass 301!' }, memberSession, 400);
-const changedPassword = 'Changed local pass 301!';
+const changedPassword = 'F7v!4';
+await edge('change-password', { currentPassword: password, password: changedPassword.slice(1) }, memberSession, 400);
 await edge('change-password', { currentPassword: password, password: changedPassword }, memberSession);
 await edge('me', {}, memberSession, 401);
 await edge('login', { person: member.id, password }, undefined, 401);
 const changedSession = (await edge('login', { person: member.id, password: changedPassword })).session.access_token;
-const recoveredPassword = 'Recovered local pass 401!';
+const recoveredPassword = 'Rq!68';
 const recoveryCode = (await edge('issue-recovery', { person: member.id }, adminSession)).code;
+await edge('recover', { person: member.id, code: recoveryCode, password: recoveredPassword.slice(1) }, undefined, 400);
 await edge('recover', { person: member.id, code: recoveryCode, password: recoveredPassword });
 await edge('recover', { person: member.id, code: recoveryCode, password: recoveredPassword }, undefined, 400);
 await edge('me', {}, changedSession, 401);
 const recoveredSession = (await edge('login', { person: member.id, password: recoveredPassword })).session.access_token;
 assert.equal((await edge('tasks', {}, recoveredSession)).tasks[0].id, personal);
+for (const token of [anon, recoveredSession]) {
+  for (const name of ['workspace_password_key', 'workspace_clear_password_attempts']) {
+    const denied = await fetch(new URL('/rest/v1/rpc/' + name, base), {
+      method: 'POST',
+      headers: { apikey: anon, authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ person: member.id, ...(name.endsWith('_key') ? { reserve_attempt: false } : {}) }),
+    });
+    assert.ok([401, 403, 404].includes(denied.status), 'Private credential RPC must reject client calls');
+  }
+}
+await Promise.all(Array.from({ length: 5 }, () =>
+  edge('login', { person: member.id, password: 'wrong' }, undefined, 401)));
+await edge('login', { person: member.id, password: recoveredPassword }, undefined, 429);
+await edge('login', { person: admin.id, password: adminPassword });
 console.log('Isolated Supabase Auth, password recovery, RLS, Edge Functions, Storage and public calendar verified');

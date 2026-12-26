@@ -32,6 +32,12 @@ globalThis.fetch = async (address, options) => {
     return Response.json({ url: '/object/upload/sign/calendar-attachments/' + uploadPath + '?token=fixture' });
   }
   switch (url.pathname) {
+    case '/rest/v1/rpc/workspace_password_key':
+      assert.equal(options.headers.Authorization, 'Bearer test-service-role');
+      assert.deepEqual(Object.keys(body).sort(), ['person', 'reserve_attempt']);
+      return Response.json('a'.repeat(64));
+    case '/rest/v1/rpc/workspace_clear_password_attempts':
+      return new Response(null, { status: 204 });
     case '/rest/v1/rpc/workspace_save_group_task':
       forwarded = body;
       return Response.json({ id: body.data.id, title: body.data.title });
@@ -93,7 +99,7 @@ globalThis.fetch = async (address, options) => {
       return Response.json(enabled ? [{ id: user, email: created.email }] : []);
     case '/auth/v1/token':
       assert.equal(body.email, created.email);
-      if (body.password === 'incorrect') return Response.json({}, { status: 400 });
+      if (body.password === 'incorrect value') return Response.json({}, { status: 400 });
       return Response.json({
         access_token: body.password === 'current password' ? 'proof-access' : 'test-access',
         user: { id: user },
@@ -160,15 +166,18 @@ const issued = await post({ action: 'issue', person }, true);
 assert.equal(issued.status, 200);
 assert.match(issued.data.code, /^\d{6}$/);
 assert.match(storedDigest, /^[0-9a-f]{64}$/);
-const activation = { action: 'activate', person, code: issued.data.code, password: 'Example Pass 123!' };
+const activation = { action: 'activate', person, code: issued.data.code, password: '12345' };
+for (const password of ['1234', '123😀', 'ก'.repeat(25)]) {
+  assert.equal((await post({ ...activation, password })).status, 400);
+}
 assert.equal((await post(activation)).status, 200);
 assert.equal(created.email, 'staff-' + person + '@workspace.invalid');
-assert.equal(created.password, activation.password);
+assert.equal(created.password.length, 64);
 assert.equal((await post(activation)).status, 400);
 assert.equal((await post({ action: 'login', person, password: activation.password })).data.session.access_token, 'test-access');
 const change = { action: 'change-password', currentPassword: 'current password', password: 'New Example Pass 123!' };
 assert.equal((await post(change)).status, 401);
-assert.equal((await post({ ...change, currentPassword: 'incorrect' }, true)).status, 400);
+assert.equal((await post({ ...change, currentPassword: 'incorrect value' }, true)).status, 400);
 assert.equal(changedPassword, undefined);
 assert.equal((await post(change, true)).status, 200);
 assert.equal(changedPassword, change.password);
@@ -177,10 +186,11 @@ assert.equal((await post({ action: 'issue-recovery', person }, true)).status, 40
 role = 'admin';
 const reset = await post({ action: 'issue-recovery', person }, true);
 assert.equal(reset.status, 200);
-const recovery = { action: 'recover', person, code: reset.data.code, password: 'Recovered Pass 123!' };
+const recovery = { action: 'recover', person, code: reset.data.code, password: 'E1f!2' };
 assert.equal((await post({ ...recovery, action: 'activate' })).status, 400);
 assert.equal(recoveredPassword, undefined);
 assert.equal((await post(recovery)).status, 200);
-assert.equal(recoveredPassword, recovery.password);
+assert.equal(recoveredPassword.length, 64);
+assert.notEqual(recoveredPassword, created.password);
 assert.equal((await post(recovery)).status, 400);
 console.log('Workspace Edge activation, recovery, session, private task and native calendar checks passed');

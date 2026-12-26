@@ -37,8 +37,8 @@
         <input id="password" type="password" maxlength="256" autocomplete="current-password" required>
         <div id="confirmation-fields" hidden>
           <label for="confirmation">ยืนยันรหัสผ่าน</label>
-          <input id="confirmation" type="password" maxlength="72" autocomplete="new-password">
-          <small>ใช้รหัสผ่านอย่างน้อย 12 ตัวอักษร และมีขนาดไม่เกิน 72 ไบต์</small>
+          <input id="confirmation" type="password" minlength="5" maxlength="72" autocomplete="new-password">
+          <small>ใช้รหัสผ่านอย่างน้อย 5 ตัวอักษร รวมไม่เกิน 72 ไบต์</small>
         </div>
         <label class="checkbox"><input id="remember" type="checkbox"> จดจำการเข้าสู่ระบบบนอุปกรณ์นี้</label>
         <button id="submit-account" type="submit" class="primary">เข้าสู่ระบบ</button>
@@ -110,9 +110,10 @@
         <label for="current-password">รหัสผ่านปัจจุบัน</label>
         <input id="current-password" type="password" required autocomplete="current-password" maxlength="256">
         <label for="new-password">รหัสผ่านใหม่</label>
-        <input id="new-password" type="password" required autocomplete="new-password" minlength="12" maxlength="72">
+        <input id="new-password" type="password" required autocomplete="new-password" minlength="5" maxlength="72">
+        <small>ใช้รหัสผ่านอย่างน้อย 5 ตัวอักษร รวมไม่เกิน 72 ไบต์</small>
         <label for="repeat-password">ยืนยันรหัสผ่านใหม่</label>
-        <input id="repeat-password" type="password" required autocomplete="new-password" minlength="12" maxlength="72">
+        <input id="repeat-password" type="password" required autocomplete="new-password" minlength="5" maxlength="72">
         <p>เมื่อบันทึกแล้ว ให้เข้าสู่ระบบอีกครั้งด้วยรหัสผ่านใหม่</p>
         <button id="save-password" type="submit" class="primary">เปลี่ยนรหัสผ่าน</button>
       </form>
