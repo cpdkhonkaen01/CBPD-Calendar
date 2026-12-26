@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>พื้นที่ของฉัน · กพส.</title>
+  <link rel="icon" href="/icons/calendar-192.png">
+  <link rel="stylesheet" href="/workspace/workspace.css">
+  <script src="/workspace/session.js" defer></script>
+  <script src="/workspace/board.js" defer></script>
+  <script src="/workspace/workspace.js" defer></script>
+</head>
+<body>
+  <header>
+    <a href="/" class="brand">ปฏิทินงาน กพส.</a>
+    <button id="sign-out" type="button" hidden>ออกจากระบบ</button>
+  </header>
+  <main>
+    <p id="status" role="status" aria-live="polite">กำลังโหลดพื้นที่ของคุณ…</p>
+    <section id="sign-in" hidden>
+      <h1>พื้นที่ของฉัน</h1>
+      <div class="tabs" aria-label="วิธีเข้าใช้งาน">
+        <button id="login-mode" type="button" aria-pressed="true">เข้าสู่ระบบ</button>
+        <button id="activation-mode" type="button" aria-pressed="false">ใช้งานครั้งแรก</button>
+        <button id="recovery-mode" type="button" aria-pressed="false">ลืมรหัสผ่าน</button>
+      </div>
+      <form id="account-form">
+        <label for="person">ชื่อเจ้าหน้าที่</label>
+        <select id="person" required><option value="">เลือกชื่อของคุณ</option></select>
+        <div id="activation-fields" hidden>
+          <label for="activation-code" id="code-label">รหัสเปิดใช้งาน 6 หลัก</label>
+          <input id="activation-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+          <small id="code-help">ขอรหัสเปิดใช้งานจากผู้ดูแลระบบ</small>
+        </div>
+        <label for="password" id="password-label">รหัสผ่าน</label>
+        <input id="password" type="password" maxlength="256" autocomplete="current-password" required>
+        <div id="confirmation-fields" hidden>
+          <label for="confirmation">ยืนยันรหัสผ่าน</label>
+          <input id="confirmation" type="password" maxlength="72" autocomplete="new-password">
+          <small>ใช้รหัสผ่านอย่างน้อย 12 ตัวอักษร และมีขนาดไม่เกิน 72 ไบต์</small>
+        </div>
+        <label class="checkbox"><input id="remember" type="checkbox"> จดจำการเข้าสู่ระบบบนอุปกรณ์นี้</label>
+        <button id="submit-account" type="submit" class="primary">เข้าสู่ระบบ</button>
+        <button id="reload-directory" type="button" hidden>โหลดรายชื่ออีกครั้ง</button>
+      </form>
+    </section>
+    <section id="workspace-home" hidden>
+      <h1>พื้นที่ของฉัน</h1>
+      <p id="account-name"></p>
+      <p id="account-position"></p>
+      <a href="/">เปิดปฏิทินกลุ่ม</a>
+      <nav class="tabs workspace-navigation" aria-label="หน้าพื้นที่ของฉัน">
+        <button id="nav-dashboard" type="button" aria-pressed="true">สรุปงาน</button>
+        <button id="nav-tasks" type="button" aria-pressed="false">ภาระงานส่วนตัว</button>
+      </nav>
+      <div id="dashboard-panel">
+        <div class="dashboard-grid">
+          <button class="dashboard-card" data-agenda="today" type="button">งานกลุ่มวันนี้ <strong id="count-today">—</strong></button>
+          <button class="dashboard-card" data-agenda="tomorrow" type="button">งานกลุ่มพรุ่งนี้ <strong id="count-tomorrow">—</strong></button>
+          <button class="dashboard-card" data-task-filter="open" type="button">งานส่วนตัวค้าง <strong id="count-open">—</strong></button>
+          <button class="dashboard-card" data-task-filter="overdue" type="button">เกินกำหนด <strong id="count-overdue">—</strong></button>
+          <button class="dashboard-card" data-task-filter="done" type="button">เสร็จแล้ว <strong id="count-done">—</strong></button>
+        </div>
+        <div class="section-heading">
+          <h2 id="agenda-heading">งานกลุ่มของฉันใน 7 วัน</h2>
+          <button type="button" data-agenda="week">ดู 7 วัน</button>
+        </div>
+        <ul class="workspace-list" id="agenda-list"></ul>
+      </div>
+      <div id="tasks-panel" hidden>
+        <div class="section-heading">
+          <h2>ภาระงานส่วนตัว</h2>
+          <button type="button" class="primary" id="task-add">เพิ่มงานส่วนตัว</button>
+        </div>
+        <form id="task-form" hidden>
+          <h3 id="task-form-title">เพิ่มงานส่วนตัว</h3>
+          <label for="task-title">ชื่องาน</label>
+          <input id="task-title" maxlength="200" required>
+          <label for="task-notes">รายละเอียด</label>
+          <textarea id="task-notes" rows="3" maxlength="3000"></textarea>
+          <div class="task-fields">
+            <div><label for="task-due">ครบกำหนด</label><input type="date" id="task-due"></div>
+            <div><label for="task-status">สถานะ</label><select id="task-status"></select></div>
+            <div><label for="task-priority">ความสำคัญ</label><select id="task-priority"></select></div>
+          </div>
+          <div class="account-actions">
+            <button type="submit" class="primary" id="task-save">บันทึก</button>
+            <button type="button" id="task-cancel">ยกเลิก</button>
+          </div>
+        </form>
+        <label for="task-filter">แสดงงาน</label>
+        <select id="task-filter">
+          <option value="all">ทั้งหมด</option>
+          <option value="open">งานค้าง</option>
+          <option value="overdue">เกินกำหนด</option>
+          <option value="done">เสร็จแล้ว</option>
+        </select>
+        <ul class="workspace-list" id="task-list"></ul>
+        <div class="account-actions">
+          <button type="button" id="task-previous" hidden>ก่อนหน้า</button>
+          <button type="button" id="task-next" hidden>ถัดไป</button>
+        </div>
+      </div>
+      <p id="board-status" role="status" aria-live="polite"></p>
+    </section>
+    <section id="password-settings" hidden>
+      <h2>เปลี่ยนรหัสผ่าน</h2>
+      <form id="password-form">
+        <label for="current-password">รหัสผ่านปัจจุบัน</label>
+        <input id="current-password" type="password" required autocomplete="current-password" maxlength="256">
+        <label for="new-password">รหัสผ่านใหม่</label>
+        <input id="new-password" type="password" required autocomplete="new-password" minlength="12" maxlength="72">
+        <label for="repeat-password">ยืนยันรหัสผ่านใหม่</label>
+        <input id="repeat-password" type="password" required autocomplete="new-password" minlength="12" maxlength="72">
+        <p>เมื่อบันทึกแล้ว ให้เข้าสู่ระบบอีกครั้งด้วยรหัสผ่านใหม่</p>
+        <button id="save-password" type="submit" class="primary">เปลี่ยนรหัสผ่าน</button>
+      </form>
+    </section>
+    <section id="account-admin" hidden>
+      <h2>จัดการบัญชีเจ้าหน้าที่</h2>
+      <button id="reload-admin" type="button">โหลดรายชื่อผู้รับผิดชอบ</button>
+      <p id="issued-code" role="status" aria-live="polite"></p>
+      <ul id="admin-directory"></ul>
+    </section>
+  </main>
+</body>
+</html>

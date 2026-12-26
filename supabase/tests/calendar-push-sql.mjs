@@ -18,7 +18,7 @@ import process from "node:process";
  create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns void language sql as $$insert into calls values($3)$$;
  insert into calendar_settings values('responsible_people','[{"name":"someone"}]'),('task_types','[{"key":"example"}]');
  `);
-  for (const name of fs.readdirSync("supabase/migrations").sort()) {
+  for (const name of ["20261221000100_web_reminders.sql", "20261221021153_calendar_push.sql"]) {
     await db.exec(
       fs.readFileSync("supabase/migrations/" + name, "utf8").replace(
         /^create extension .*$/gm,

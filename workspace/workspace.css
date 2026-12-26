@@ -1,0 +1,44 @@
+:root{color-scheme:light dark;font-family:system-ui,"Tahoma",sans-serif;color:#17382f;background:#eef7f3}
+*{box-sizing:border-box}
+body{margin:0;min-width:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem clamp(1rem,4vw,3rem);background:#075d47;color:white}
+a{color:#08654c}
+.brand{font-weight:700;color:white;text-decoration:none}
+main{width:min(100% - 2rem, 46rem);margin:2rem auto}
+section{background:white;border:1px solid #c6ddd4;border-radius:1rem;padding:clamp(1rem,4vw,2rem);margin-block:1rem;box-shadow:0 .4rem 1.6rem #124d3610}
+h1,h2{margin:0 0 1rem}
+.tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+button,input,select{font:inherit;color:inherit;background:transparent;border:1px solid #75978a;border-radius:.45rem;padding:.6rem .75rem}
+button{min-height:42px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+button[aria-pressed="true"],.primary{background:#075d47;color:white}
+label{display:block;margin:.75rem 0 .35rem;font-weight:600}
+input:not([type="checkbox"]),select{width:100%;min-height:44px}
+.checkbox{display:flex;align-items:center;gap:.4rem;margin:1rem 0;font-weight:400}
+small{display:block;margin-top:.3rem}
+#admin-directory{list-style:none;padding:0}
+#admin-directory li{display:flex;justify-content:space-between;align-items:center;gap:.7rem;flex-wrap:wrap;padding:.75rem 0;border-bottom:1px solid #c6ddd4}
+.account-actions{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
+#issued-code:not(:empty){background:#e0f1e9;color:#17382f;padding:.75rem;border-radius:.5rem}
+#status:empty,#account-position:empty{display:none}
+.workspace-navigation{margin:1rem 0}
+.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:.5rem;margin-bottom:1.25rem}
+.dashboard-card{text-align:left}
+.dashboard-card strong{display:block;font-size:1.5rem;margin-top:.3rem}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.section-heading h2{margin:0}
+.workspace-list{list-style:none;padding:0;margin:.75rem 0}
+.workspace-list li{border-top:1px solid #8aaa9e;padding:.75rem 0;overflow-wrap:anywhere}
+.workspace-list p{margin:.2rem 0 .55rem;white-space:pre-wrap}
+.task-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem}
+#task-form{border:1px solid #8aaa9e;border-radius:.75rem;padding:1rem;margin:.75rem 0}
+#task-form .account-actions{margin-top:.75rem}
+#task-notes{color:inherit;font:inherit;background:transparent;border:1px solid #75978a;border-radius:.45rem;padding:.6rem .75rem;width:100%;resize:vertical}
+#board-status:empty{display:none}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #b06a0b;outline-offset:3px}
+@media(prefers-color-scheme:dark){
+  :root{color:#e8f6ef;background:#122420}
+  section{background:#1e342e;border-color:#43665a}
+  a{color:#b7ead6}
+}

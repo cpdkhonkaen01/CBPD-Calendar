@@ -1,5 +1,5 @@
-const ADMIN_PASSWORD_SALT = "cbpd-admin-v1:";
-const ADMIN_PASSWORD_HASH = "ccf315f9ee4a425181caa673141dfee3875e84405e775f182aab34e2771231ce";
+import { allowedOrigin, currentPerson, rpc, WorkspaceError } from "../_shared/workspace.ts";
+
 const LIVE_ORIGIN = "https://cbpd-calendar.vercel.app";
 const ATTACHMENT_BUCKET = "calendar-attachments";
 const DATABASE_QUOTA_BYTES = 500 * 1024 * 1024;
@@ -7,11 +7,6 @@ const STORAGE_QUOTA_BYTES = 1024 * 1024 * 1024;
 
 type JsonRecord = Record<string, unknown>;
 type TaskRow = { id: string; task_type?: string; attachments?: unknown };
-
-function isAllowedOrigin(origin: string): boolean {
-  return origin === LIVE_ORIGIN
-    || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin);
-}
 
 function corsHeaders(origin: string): Record<string, string> {
   return {
@@ -31,23 +26,6 @@ function jsonResponse(origin: string, status: number, body: JsonRecord): Respons
       "Cache-Control": "no-store",
     },
   });
-}
-
-async function sha256Hex(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function safeEqual(left: string, right: string): boolean {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
-  }
-  return difference === 0;
 }
 
 function normalizePeople(value: unknown): Array<{ name: string; position: string; aliases: string[] }> {
@@ -219,7 +197,7 @@ async function deleteStorageFiles(
 
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin") || "";
-  if (!isAllowedOrigin(origin)) return jsonResponse(LIVE_ORIGIN, 403, { success: false, message: "ไม่อนุญาตให้เรียกจากเว็บไซต์นี้" });
+  if (!origin || !allowedOrigin(origin)) return jsonResponse(LIVE_ORIGIN, 403, { success: false, message: "ไม่อนุญาตให้เรียกจากเว็บไซต์นี้" });
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
   if (request.method !== "POST") return jsonResponse(origin, 405, { success: false, message: "Method not allowed" });
 
@@ -227,11 +205,12 @@ Deno.serve(async (request: Request) => {
   try { body = await request.json(); }
   catch { return jsonResponse(origin, 400, { success: false, message: "รูปแบบคำขอไม่ถูกต้อง" }); }
 
-  const password = String(body.password ?? "");
-  const receivedHash = await sha256Hex(ADMIN_PASSWORD_SALT + password);
-  if (!safeEqual(receivedHash, ADMIN_PASSWORD_HASH)) {
-    await new Promise((resolve) => setTimeout(resolve, 550));
-    return jsonResponse(origin, 401, { success: false, message: "รหัสผ่าน Admin ไม่ถูกต้อง" });
+  try {
+    await currentPerson(request, true);
+  } catch (error) {
+    const status = error instanceof WorkspaceError ? error.status : 503;
+    const message = error instanceof WorkspaceError ? error.message : "ระบบยืนยันตัวตนยังไม่พร้อม";
+    return jsonResponse(origin, status, { success: false, message });
   }
   if (body.action === "verify") return jsonResponse(origin, 200, { success: true });
 
@@ -267,6 +246,7 @@ Deno.serve(async (request: Request) => {
     if (body.action === "save") {
       const people = normalizePeople(body.people);
       await saveSetting(supabaseUrl, serviceRoleKey, "responsible_people", people);
+      await rpc("workspace_sync_people");
       return jsonResponse(origin, 200, { success: true, people });
     }
 

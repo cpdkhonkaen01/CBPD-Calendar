@@ -7,7 +7,7 @@ async function loadPushReport(){
   report.replaceChildren();
   summary.textContent = 'กำลังตรวจสอบอุปกรณ์…';
   try{
-    const data = await adminApiRequest('push-report',{password:adminPassword});
+    const data = await adminApiRequest('push-report');
     if(!adminUnlocked) return;
     summary.textContent = 'ลงทะเบียนแล้ว ' + data.count + ' เครื่อง' + (data.history.length ? '' : ' · ยังไม่มีประวัติการส่ง');
     const labels = {sending:'กำลังส่ง',sent:'ส่งแล้ว',retry:'รอส่งซ้ำ',expired:'การลงทะเบียนหมดอายุ',failed:'ส่งไม่สำเร็จ'};

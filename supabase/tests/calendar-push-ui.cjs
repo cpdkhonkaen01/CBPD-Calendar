@@ -11,7 +11,8 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       page.setDefaultTimeout(4000);
-      let active = false, tests = 0;
+      let active = false, tests = 0, activated = false, passwordChanged = false, recovered = false;
+      let personalTask;
       await page.addInitScript(() => {
         let sub = null;
         const pushManager = {
@@ -44,11 +45,13 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
         const u = new URL(r.request().url());
         if (
           u.host === "example.org" &&
-          ["/", "/calendar-push.js", "/web-reminders.js", "/install-app.js"]
+          ["/", "/calendar-push.js", "/web-reminders.js", "/install-app.js",
+            "/workspace/", "/workspace/session.js", "/workspace/workspace.js", "/workspace/board.js", "/workspace/workspace.css"]
             .includes(u.pathname)
         ) {
           return r.fulfill({
-            path: u.pathname === "/" ? "index.html" : u.pathname.slice(1),
+            path: u.pathname === "/" ? "index.html" :
+              u.pathname === "/workspace/" ? "workspace/index.html" : u.pathname.slice(1),
           });
         }
         let json = { success: true };
@@ -67,6 +70,36 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
         }
         if (r.request().method() === "POST") {
           const { action } = r.request().postDataJSON();
+          if (u.pathname.endsWith("/workspace")) {
+            if (action === "directory") json.people = [{ id: "staff", display_name: "เจ้าหน้าที่ทดสอบ" }];
+            if (action === "activate") {
+              assert.equal(r.request().postDataJSON().code, "001234");
+              activated = true;
+            }
+            if (action === "login") {
+              assert.ok(activated);
+              json.session = { access_token: "test-session", refresh_token: "test-refresh", expires_in: 3600 };
+            }
+            if (action === "change-password") {
+              assert.equal(r.request().postDataJSON().currentPassword, "Example Pass 123!");
+              assert.equal(r.request().postDataJSON().password, "Changed Pass 123!");
+              passwordChanged = true;
+            }
+            if (action === "recover") {
+              assert.equal(r.request().postDataJSON().code, "000450");
+              assert.equal(r.request().postDataJSON().password, "Recovered Pass 123!");
+              recovered = true;
+            }
+            if (action === "me") json.person = { id: "staff", display_name: "เจ้าหน้าที่ทดสอบ", role: "member" };
+            if (action === "dashboard") {
+              json.group = { today: "2026-12-21", tomorrow: "2026-12-22", today_count: 1, tomorrow_count: 0,
+                appointments: [{ id: "id1", title: "งานกลุ่มจำลอง", start_date: "2026-12-21", end_date: "2026-12-21" }] };
+              json.counts = { open: personalTask ? 1 : 0, overdue: 0, done: 0 };
+            }
+            if (action === "tasks") json.tasks = personalTask ? [personalTask] : [];
+            if (action === "task-create") personalTask = r.request().postDataJSON();
+            if (action === "task-archive") personalTask = undefined;
+          }
           if (action === "key") json.publicKey = "B" + "A".repeat(86);
           if (action === "subscribe") active = true;
           if (action === "unsubscribe") active = false;
@@ -87,6 +120,10 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
         return r.fulfill({ json });
       });
       await page.goto("https://example.org/");
+      const workspaceLink = page.getByRole("link", { name: "พื้นที่ของฉัน" });
+      assert.ok(await workspaceLink.isVisible());
+      const linkBox = await workspaceLink.boundingBox();
+      assert.ok(linkBox.x >= 0 && linkBox.x + linkBox.width <= width);
       await page.click("#pushOpen");
       await page.click("#pushToggle");
       await page.click("#pushTest");
@@ -108,6 +145,7 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       assert.equal(active, false);
       await page.click("#pushClose");
       await page.evaluate(() => {
+        workspaceClient.saveSession({ access_token: "test-session", refresh_token: "test-refresh", expires_in: 3600 }, false);
         adminUnlocked = true;
         openAdminPanel();
       });
@@ -115,6 +153,49 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       await page.goto("https://example.org/?appointment=id1&date=2026-12-21");
       await page.waitForSelector("#summaryTitle");
       assert.equal(await page.innerText("#summaryTitle"), "meeting");
+      assert.equal(new URL(page.url()).pathname, "/");
+      await page.evaluate(() => workspaceClient.clearSession());
+      await page.click("#btnEditTask");
+      await page.waitForURL("**/workspace/?next=%2F");
+      await page.click("#activation-mode");
+      await page.selectOption("#person", "staff");
+      await page.fill("#activation-code", "001234");
+      await page.fill("#password", "Example Pass 123!");
+      await page.fill("#confirmation", "Example Pass 123!");
+      await page.click("#submit-account");
+      await page.waitForURL("https://example.org/");
+      assert.equal(activated, true);
+      assert.equal(await page.evaluate(() => workspaceClient.hasSession()), true);
+      await page.getByRole("link", { name: "พื้นที่ของฉัน" }).click();
+      await page.fill("#current-password", "Example Pass 123!");
+      await page.fill("#new-password", "Changed Pass 123!");
+      await page.fill("#repeat-password", "Wrong Confirmation 123!");
+      await page.click("#save-password");
+      await page.getByText("รหัสผ่านใหม่ทั้งสองช่องต้องตรงกัน").waitFor();
+      assert.equal(passwordChanged, false);
+      await page.fill("#repeat-password", "Changed Pass 123!");
+      await page.click("#save-password");
+      await page.getByText("เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบอีกครั้ง").waitFor();
+      assert.equal(await page.evaluate(() => workspaceClient.hasSession()), false);
+      await page.click("#recovery-mode");
+      await page.selectOption("#person", "staff");
+      await page.fill("#activation-code", "000450");
+      await page.fill("#password", "Recovered Pass 123!");
+      await page.fill("#confirmation", "Recovered Pass 123!");
+      await page.click("#submit-account");
+      await page.locator("#account-name").waitFor();
+      assert.equal(passwordChanged, true);
+      assert.equal(recovered, true);
+      assert.equal(await page.evaluate(() => workspaceClient.hasSession()), true);
+      await page.getByRole("link", { name: "งานกลุ่มจำลอง" }).waitFor();
+      await page.click("#nav-tasks");
+      await page.click("#task-add");
+      await page.fill("#task-title", "งานส่วนตัวทดสอบ");
+      await page.click("#task-save");
+      await page.getByText("งานส่วนตัวทดสอบ", { exact: true }).waitFor();
+      page.once("dialog", dialog => dialog.accept());
+      await page.getByRole("button", { name: "ลบงาน", exact: true }).click();
+      await page.getByText("ไม่มีงานในรายการนี้").waitFor();
       assert.deepEqual(errors, []);
       console.log(width, "passed");
       await page.close();

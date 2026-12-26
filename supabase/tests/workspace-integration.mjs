@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const base = new URL(process.env.WORKSPACE_TEST_URL);
+assert.ok(['127.0.0.1', 'localhost'].includes(base.hostname), 'This test requires an isolated loopback Supabase');
+const anon = process.env.WORKSPACE_TEST_ANON;
+const service = process.env.WORKSPACE_TEST_SERVICE;
+assert.ok(anon && service, 'Local test keys are required');
+
+async function request(path, { method = 'GET', key = anon, token = key, body, status = 200, prefer } = {}) {
+  const response = await fetch(new URL(path, base), {
+    method,
+    headers: {
+      apikey: key, authorization: 'Bearer ' + token, 'content-type': 'application/json',
+      origin: 'http://localhost:8080', ...(prefer ? { prefer } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  assert.equal(response.status, status, path + ' returned ' + response.status);
+  const text = await response.text();
+  return text ? JSON.parse(text) : undefined;
+}
+
+const edge = (action, payload, token, status) => request('/functions/v1/workspace', {
+  method: 'POST', token, status, body: { action, ...payload },
+});
+
+let directory;
+for (let attempt = 0; attempt < 25; attempt++) {
+  try {
+    directory = await edge('directory');
+    break;
+  } catch (error) {
+    if (attempt === 24) throw error;
+    await delay(2000);
+  }
+}
+const admin = directory.people.find(row => row.display_name === 'Staff Admin');
+const member = directory.people.find(row => row.display_name === 'Staff Member');
+assert.ok(admin && member);
+assert.equal(directory.people.length, 2);
+const adminPassword = 'Local admin pass 102!';
+const adminAccount = await request('/auth/v1/admin/users', {
+  method: 'POST', key: service, body: { email: 'admin@example.com', email_confirm: true, password: adminPassword },
+});
+await request('/rest/v1/workspace_people?id=eq.' + admin.id, {
+  method: 'PATCH', key: service, status: 204,
+  body: { user_id: adminAccount.id, role: 'admin' }, prefer: 'return=minimal',
+});
+const adminSession = (await edge('login', { person: admin.id, password: adminPassword })).session.access_token;
+const code = (await edge('issue', { person: member.id }, adminSession)).code;
+const password = 'Local member pass 207!';
+await edge('activate', { person: member.id, code, password });
+await edge('activate', { person: member.id, code, password }, undefined, 400);
+const memberSession = (await edge('login', { person: member.id, password })).session.access_token;
+assert.equal((await edge('me', {}, memberSession)).person.id, member.id);
+
+const personal = crypto.randomUUID();
+await edge('task-create', { id: personal, title: 'Private fixture', status: 'todo', priority: 'normal' }, memberSession);
+assert.equal((await edge('tasks', {}, memberSession)).tasks[0].id, personal);
+assert.equal((await edge('tasks', {}, adminSession)).tasks.length, 0);
+await edge('task-update', { id: personal, title: 'Wrong owner', status: 'done', priority: 'normal' }, adminSession, 404);
+
+const pdf = new Blob(['%PDF-1.4\nFixture\n'], { type: 'application/pdf' });
+const upload = (await edge('calendar-write', {
+  operation: 'create-attachment-upload', payload: { file: { name: 'fixture.pdf', type: pdf.type, size: pdf.size } },
+}, memberSession)).upload;
+const signed = new URL(upload.signedUrl);
+const form = new FormData();
+form.append('cacheControl', '3600');
+form.append('', pdf, 'fixture.pdf');
+const put = await fetch(new URL(signed.pathname + signed.search, base), { method: 'PUT', body: form });
+assert.ok(put.ok, 'Signed upload returned ' + put.status);
+
+const today = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit',
+}).format(new Date());
+const id = crypto.randomUUID();
+const event = { id, title: 'Public appointment', date: today, startTime: '09:00', endTime: '10:00',
+  type: 'meeting', owners: ['Staff Member'], attachments: [{ path: upload.path }] };
+await edge('calendar-write', { operation: 'create', payload: { task: event } }, memberSession);
+const publicRows = await request('/rest/v1/calendar_tasks?select=id,attachments&id=eq.' + id);
+assert.equal(publicRows[0].attachments[0].name, 'fixture.pdf');
+assert.equal((await edge('dashboard', {}, memberSession)).group.appointments[0].id, id);
+assert.equal((await edge('dashboard', {}, adminSession)).group.appointments.length, 0);
+const publishedFile = await fetch(new URL('/storage/v1/object/public/calendar-attachments/' + upload.path, base));
+assert.ok(publishedFile.ok, 'Public file was not readable');
+assert.equal(await publishedFile.text(), await pdf.text());
+await edge('calendar-write', { operation: 'delete', payload: { id } }, undefined, 401);
+await edge('calendar-write', { operation: 'delete', payload: { id } }, memberSession);
+assert.equal((await request('/rest/v1/calendar_tasks?select=id&id=eq.' + id)).length, 0);
+console.log('Isolated Supabase Auth, RLS, Edge Functions, Storage and public calendar verified');

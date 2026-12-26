@@ -102,6 +102,8 @@
   .btn-add:hover{transform:translateY(-1px);}
   .btn-add:active{transform:translateY(2px); box-shadow:0 1px 0 #d55c3f;}
   .topbar-actions{display:flex; align-items:center; gap:9px;}
+  .workspace-link{color:#fff; border:1px solid rgba(255,255,255,.55); border-radius:9px; padding:8px 10px; text-decoration:none; font-weight:600; white-space:nowrap;}
+  .workspace-link:hover,.workspace-link:focus-visible{background:rgba(255,255,255,.23);}
   .btn-admin{
     background:rgba(255,255,255,.14);
     color:#fff;
@@ -1336,6 +1338,7 @@
     }
     .btn-add .icon{width:14px; height:14px;}
     .topbar-actions{gap:5px;}
+    .workspace-link{font-size:11px; padding:8px 5px;}
     .btn-admin{font-size:0; padding:8px;}
     .btn-admin .icon{width:16px; height:16px;}
     .stats{
@@ -1487,6 +1490,7 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <a href="/workspace/" class="workspace-link">พื้นที่ของฉัน</a>
       <button class="btn-admin" id="btnAdmin" type="button" aria-label="เปิดศูนย์จัดการระบบ">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21c1.3-4.1 4.5-6 7-6 1.2 0 2.5.4 3.6 1.1"/><path d="M18 14v6M15 17h6"/></svg>
         จัดการระบบ
@@ -1825,30 +1829,6 @@
           <div class="admin-usage-status" id="adminUsageStatus" aria-live="polite"></div>
         </section>
 
-        <section class="admin-section" aria-labelledby="adminLineTitle">
-          <div class="admin-section-head">
-            <div>
-              <h3 class="admin-section-title" id="adminLineTitle">ตั้งค่าแจ้งเตือน LINE</h3>
-              <p class="admin-section-desc">ระบบแจ้งงานของวันถัดไปตามเวลาไทย เวลาส่งจริงอาจคลาดเคลื่อนประมาณ 15 นาที</p>
-            </div>
-          </div>
-          <div class="admin-line-grid">
-            <div class="admin-field">
-              <label for="adminLineTime">เวลาแจ้งเตือน</label>
-              <input id="adminLineTime" type="time" disabled>
-            </div>
-            <div class="admin-field">
-              <label for="adminLineToken">Channel Access Token ใหม่</label>
-              <input id="adminLineToken" type="password" autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="เว้นว่างเพื่อใช้ค่าเดิม" disabled>
-            </div>
-          </div>
-          <div class="admin-line-actions">
-            <button class="admin-add-person" id="btnSaveLine" type="button" disabled>บันทึกการตั้งค่า LINE</button>
-            <button class="admin-add-person" id="btnTestLine" type="button" disabled>ส่งข้อความทดสอบ</button>
-          </div>
-          <p class="admin-usage-status" id="adminLineStatus" role="status"></p>
-        </section>
-
         <section class="admin-section" aria-labelledby="webReminderTitle">
           <div>
             <h3 class="admin-section-title" id="webReminderTitle">เวลาแจ้งเตือนนัดหมาย</h3>
@@ -1999,13 +1979,12 @@
 </dialog>
 <form id="webReminderForm"></form>
 <aside id="webReminders" aria-label="แจ้งเตือนนัดหมาย" aria-live="polite"></aside>
+<script src="/workspace/session.js"></script>
 <script>
-/* ============ Supabase data + Google Apps Script secure write/LINE API ============ */
-const SUPABASE_URL = 'https://laemdvxpjyhbayexpjpy.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_qmACNwg1Oq2bGEhQIJygbw_NnmZLgg5';
+/* ============ Supabase calendar and workspace ============ */
+const SUPABASE_URL = workspaceClient.url;
+const SUPABASE_PUBLISHABLE_KEY = workspaceClient.key;
 const SUPABASE_ATTACHMENT_BUCKET = 'calendar-attachments';
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwbqCOxgfG7uCPWdg9TqZR7GXcCx0YbjMyxe-5sPjnFUWc_p3n6FhxNBQxtdg7PV6UXOw/exec';
-const APPS_SCRIPT_TOKEN = 'CBPD-Calendar-2569';
 const PEOPLE_CACHE_KEY = 'cbpd-responsible-people-v1';
 const TASK_TYPES_CACHE_KEY = 'cbpd-task-types-v1';
 
@@ -2016,8 +1995,10 @@ function isSupabaseConfigured(){
     && /^sb_publishable_/i.test(SUPABASE_PUBLISHABLE_KEY.trim());
 }
 
-function isBackendConfigured(){
-  return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(APPS_SCRIPT_URL.trim());
+function requireWorkspaceLogin(){
+  if(workspaceClient.hasSession()) return true;
+  location.assign('/workspace/?next=%2F');
+  return false;
 }
 
 function setBackendStatus(message){
@@ -2027,11 +2008,14 @@ function setBackendStatus(message){
 }
 
 async function adminApiRequest(action, payload = {}){
+  const accessToken = await workspaceClient.accessToken();
+  if(!accessToken) throw new Error('กรุณาเข้าสู่ระบบ');
   const response = await fetch(`${SUPABASE_URL}/functions/v1/manage-responsible-people`, {
     method:'POST',
     headers:{
       'Content-Type':'application/json',
       apikey:SUPABASE_PUBLISHABLE_KEY,
+      Authorization:'Bearer ' + accessToken,
     },
     body:JSON.stringify({action, ...payload}),
   });
@@ -2044,19 +2028,7 @@ async function adminApiRequest(action, payload = {}){
 }
 
 async function apiRequest(action, payload = {}){
-  if(!isBackendConfigured()) throw new Error('ยังไม่ได้ตั้งค่า APPS_SCRIPT_URL');
-  const response = await fetch(APPS_SCRIPT_URL, {
-    method:'POST',
-    headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body:JSON.stringify({action, token:APPS_SCRIPT_TOKEN, ...payload}),
-    redirect:'follow',
-  });
-  if(!response.ok) throw new Error(`เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ (${response.status})`);
-  let result;
-  try{ result = await response.json(); }
-  catch{ throw new Error('ระบบหลังบ้านตอบกลับไม่ถูกต้อง'); }
-  if(!result.success) throw new Error(result.message || 'เกิดข้อผิดพลาดจาก Google Apps Script');
-  return result;
+  return workspaceClient.call('calendar-write', {operation:action, payload}, true);
 }
 
 function normalizeSupabaseTime(value, fallback){
@@ -2286,17 +2258,17 @@ async function loadResponsiblePeopleConfiguration(){
   if(typesRow) applyTaskTypes(typesRow.value);
 }
 
-async function saveResponsiblePeopleConfiguration(people, password){
+async function saveResponsiblePeopleConfiguration(people){
   const normalized = normalizeResponsiblePeople(people);
   if(!normalized.length) throw new Error('ต้องมีผู้รับผิดชอบอย่างน้อย 1 คน');
-  await adminApiRequest('save', {password, people:normalized});
+  await adminApiRequest('save', {people:normalized});
   applyResponsiblePeople(normalized);
 }
 
-async function saveTaskTypeConfiguration(types, password){
+async function saveTaskTypeConfiguration(types){
   const normalized = normalizeTaskTypes(types);
   if(!normalized.length || normalized.length !== types.length) throw new Error('ประเภทงานไม่ถูกต้องหรือมีชื่อซ้ำ');
-  await adminApiRequest('save-task-types', {password, taskTypes:normalized});
+  await adminApiRequest('save-task-types', {taskTypes:normalized});
   applyTaskTypes(normalized);
 }
 
@@ -2358,6 +2330,7 @@ let typeLabels = Object.fromEntries(taskTypes.map(item => [item.key, item.label]
 let mockTasks = [];
 
 let editingId = null;
+let draftTaskId;
 let selectedTaskId = null;
 let activeView = 'calendar';
 let selectedOwner = 'all';
@@ -2428,7 +2401,6 @@ const adminDeleteMonth = document.getElementById('adminDeleteMonth');
 const adminDeleteYear = document.getElementById('adminDeleteYear');
 const adminDeleteStatus = document.getElementById('adminDeleteStatus');
 let adminUnlocked = false;
-let adminPassword = '';
 
 function createAdminPersonRow(person = {name:'', position:''}){
   const row = document.createElement('div');
@@ -2536,7 +2508,7 @@ async function loadAdminUsage(){
   button.disabled = true;
   status.textContent = 'กำลังตรวจสอบพื้นที่ใช้งาน...';
   try{
-    const result = await adminApiRequest('usage', {password:adminPassword});
+    const result = await adminApiRequest('usage');
     setUsageCard('Database', Number(result.usage?.databaseBytes || 0), Number(result.usage?.databaseQuotaBytes || 0));
     setUsageCard('Storage', Number(result.usage?.storageBytes || 0), Number(result.usage?.storageQuotaBytes || 0));
     const measuredAt = result.usage?.measuredAt ? new Date(result.usage.measuredAt).toLocaleString('th-TH') : 'ขณะนี้';
@@ -2548,69 +2520,6 @@ async function loadAdminUsage(){
     button.disabled = false;
   }
 }
-
-const adminLineTime = document.getElementById('adminLineTime');
-const adminLineToken = document.getElementById('adminLineToken');
-const adminLineStatus = document.getElementById('adminLineStatus');
-const btnSaveLine = document.getElementById('btnSaveLine');
-const btnTestLine = document.getElementById('btnTestLine');
-let lineSettings = null;
-let lineRequest = 0;
-
-function updateLineControls(busy){
-  const disabled = busy || !lineSettings;
-  adminLineTime.disabled = adminLineToken.disabled = btnSaveLine.disabled = disabled;
-  btnTestLine.disabled = disabled || !lineSettings?.hasToken;
-}
-
-async function runAdminLineAction(action, options = {}){
-  if(!adminUnlocked || btnSaveLine.disabled && action !== 'line-admin-status') return;
-  const request = ++lineRequest;
-  updateLineControls(true);
-  adminLineStatus.textContent = action === 'line-admin-test' ? 'กำลังส่งข้อความทดสอบ…' : 'กำลังเชื่อมต่อระบบแจ้งเตือน…';
-  try{
-    const result = await apiRequest(action, {password:adminPassword, ...options});
-    if(request !== lineRequest) return;
-    if(action === 'line-admin-test'){
-      adminLineStatus.textContent = 'LINE รับคำขอส่งแล้ว กรุณาตรวจข้อความในปลายทางที่ตั้งไว้';
-      return;
-    }
-    lineSettings = result;
-    adminLineTime.value = result.sendTime;
-    adminLineToken.value = '';
-    const prefix = action === 'line-admin-save' ? 'บันทึกแล้ว · ' : '';
-    adminLineStatus.textContent = prefix + [
-      result.scheduled ? 'ตั้งเวลาส่งแล้ว' : 'ใช้กำหนดการเดิม',
-      result.hasToken ? 'มี Token แล้ว' : 'ยังไม่ได้ตั้ง Token',
-      result.sendMode === 'broadcast' ? 'ส่งถึงผู้ติดตามทั้งหมด' : 'ส่งไปยังปลายทางที่ตั้งไว้',
-    ].join(' · ');
-  }catch(error){
-    if(request === lineRequest) adminLineStatus.textContent = error.message;
-  }finally{
-    if(request === lineRequest) updateLineControls(false);
-  }
-}
-
-btnSaveLine.addEventListener('click', () => {
-  if(!adminLineTime.value){
-    adminLineStatus.textContent = 'กรุณาระบุเวลาแจ้งเตือน';
-    adminLineTime.focus();
-    return;
-  }
-  const channelAccessToken = adminLineToken.value.trim();
-  adminLineToken.value = '';
-  runAdminLineAction('line-admin-save', {sendTime:adminLineTime.value, channelAccessToken});
-});
-
-btnTestLine.addEventListener('click', async () => {
-  const destination = lineSettings?.sendMode === 'broadcast' ? 'ผู้ติดตาม LINE OA ทั้งหมด' : 'ปลายทาง LINE ที่ตั้งไว้';
-  const confirmed = await requestActionDialog({
-    title:'ส่งข้อความทดสอบ LINE',
-    message:`ระบบจะส่งข้อความตัวอย่าง 1 ข้อความถึง${destination}`,
-    confirmLabel:'ส่งทดสอบ',
-  });
-  if(confirmed) runAdminLineAction('line-admin-test');
-});
 
 function openAdminPanel(){
   loadPushReport();
@@ -2624,23 +2533,15 @@ function openAdminPanel(){
   adminOverlay.classList.add('active');
   adminOverlay.setAttribute('aria-hidden', 'false');
   loadAdminUsage();
-  runAdminLineAction('line-admin-status');
 }
 
 function closeAdminPanel(){
-  lineRequest++;
-  lineSettings = null;
-  adminLineToken.value = '';
-  adminLineTime.value = '';
-  adminLineStatus.textContent = '';
-  updateLineControls(false);
   adminOverlay.classList.remove('active');
   adminOverlay.setAttribute('aria-hidden', 'true');
 }
 
-function logoutAdmin(){
+async function logoutAdmin(){
   adminUnlocked = false;
-  adminPassword = '';
   document.getElementById('adminDatabaseUsage').textContent = '—';
   document.getElementById('adminStorageUsage').textContent = '—';
   document.getElementById('adminDatabasePercent').textContent = '—';
@@ -2652,28 +2553,23 @@ function logoutAdmin(){
   document.getElementById('adminUsageStatus').textContent = '';
   setAdminDeleteStatus('');
   closeAdminPanel();
-  showToast('ออกจากระบบ Admin แล้ว', 'ok');
+  try{
+    await workspaceClient.logout();
+    showToast('ออกจากระบบแล้ว', 'ok');
+  }catch(error){
+    showToast('ออกจากระบบบนอุปกรณ์นี้แล้ว แต่ยืนยันการเพิกถอนเซสชันไม่ได้', 'warn');
+  }
 }
 
 document.getElementById('btnAdmin').addEventListener('click', async () => {
-  if(!adminUnlocked){
-    const password = await requestActionDialog({
-      title:'เข้าสู่ระบบ Admin',
-      message:'กรอกรหัสผ่านเพื่อเปิดศูนย์จัดการระบบ',
-      confirmLabel:'เข้าสู่ระบบ',
-      password:true,
-    });
-    if(password === null) return;
-    try{
-      await adminApiRequest('verify', {password});
-      adminUnlocked = true;
-      adminPassword = password;
-    }catch(error){
-      showToast(error.message, 'warn');
-      return;
-    }
+  if(!requireWorkspaceLogin()) return;
+  try{
+    await adminApiRequest('verify');
+    adminUnlocked = true;
+    openAdminPanel();
+  }catch(error){
+    showToast(error.message, 'warn');
   }
-  openAdminPanel();
 });
 
 document.getElementById('btnAddPerson').addEventListener('click', () => {
@@ -2724,7 +2620,7 @@ document.getElementById('btnDeletePeriod').addEventListener('click', async () =>
   button.textContent = 'กำลังตรวจสอบ...';
   setAdminDeleteStatus(`กำลังตรวจสอบข้อมูล${getAdminDeleteLabel(period)}...`, 'info');
   try{
-    const preview = await adminApiRequest('preview-delete-period', {password:adminPassword, ...period});
+    const preview = await adminApiRequest('preview-delete-period', period);
     const taskCount = Number(preview.summary?.taskCount || 0);
     const fileCount = Number(preview.summary?.fileCount || 0);
     if(!taskCount){
@@ -2742,21 +2638,9 @@ document.getElementById('btnDeletePeriod').addEventListener('click', async () =>
     });
     if(!confirmed){ setAdminDeleteStatus('ยกเลิกการลบแล้ว ข้อมูลยังอยู่ครบ', 'info'); return; }
 
-    const deletePassword = await requestActionDialog({
-      title:'ยืนยันรหัส Admin',
-      message:'กรอกรหัส Admin อีกครั้งเพื่ออนุญาตให้ลบข้อมูลและไฟล์แนบถาวร',
-      confirmLabel:'ตรวจสอบรหัสและลบ',
-      password:true,
-      danger:true,
-    });
-    if(deletePassword === null){ setAdminDeleteStatus('ยกเลิกการลบแล้ว เนื่องจากยังไม่ได้ยืนยันรหัส Admin', 'info'); return; }
-
-    button.textContent = 'กำลังตรวจสอบรหัส...';
-    setAdminDeleteStatus('กำลังตรวจสอบรหัส Admin...', 'info');
-    await adminApiRequest('verify', {password:deletePassword});
     button.textContent = 'กำลังลบข้อมูล...';
-    setAdminDeleteStatus('รหัสถูกต้อง กำลังลบข้อมูลและไฟล์แนบ...', 'warn');
-    const result = await adminApiRequest('delete-period', {password:deletePassword, ...period});
+    setAdminDeleteStatus('กำลังลบข้อมูลและไฟล์แนบ...', 'warn');
+    const result = await adminApiRequest('delete-period', period);
     const successMessage = `ลบ ${Number(result.deleted?.taskCount || 0).toLocaleString('th-TH')} งาน และ ${Number(result.deleted?.fileCount || 0).toLocaleString('th-TH')} ไฟล์เรียบร้อยแล้ว`;
     setAdminDeleteStatus(successMessage, 'success');
     showToast(successMessage, 'ok');
@@ -2817,8 +2701,8 @@ adminForm.addEventListener('submit', async event => {
   saveButton.textContent = 'กำลังบันทึก...';
   try{
     await Promise.all([
-      saveResponsiblePeopleConfiguration(people, adminPassword),
-      saveTaskTypeConfiguration(types, adminPassword),
+      saveResponsiblePeopleConfiguration(people),
+      saveTaskTypeConfiguration(types),
     ]);
     closeAdminPanel();
     showToast('บันทึกการตั้งค่าเรียบร้อย', 'ok');
@@ -4241,7 +4125,9 @@ allDayButton.addEventListener('click', () => {
 });
 
 function openModal(task, presetDate){
+  if(!requireWorkspaceLogin()) return;
   editingId = task ? task.id : null;
+  draftTaskId = task ? task.id : crypto.randomUUID();
   selectedTaskId = task ? task.id : null;
   modal.classList.remove('summary-mode');
   summaryView.style.display = 'none';
@@ -4297,10 +4183,6 @@ document.getElementById('btnCancel').addEventListener('click', closeModal);
 document.getElementById('btnEditTask').addEventListener('click', () => {
   const task = mockTasks.find(t => t.id === selectedTaskId);
   if(!task) return;
-  if(!isBackendConfigured()){
-    showToast('ยังไม่ได้เชื่อมต่อ Google Apps Script จึงไม่สามารถแก้ไขงานได้', 'warn');
-    return;
-  }
   openModal(task);
 });
 
@@ -4368,10 +4250,7 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
     location: document.getElementById('fLocation').value.trim(),
     attachments: [],
   };
-  if(!isBackendConfigured()){
-    showToast('ยังไม่ได้เชื่อมต่อ Google Apps Script จึงไม่สามารถบันทึกงานได้', 'warn');
-    return;
-  }
+  if(!requireWorkspaceLogin()) return;
   const confirmMessage = editingId
     ? `ยืนยันบันทึกการแก้ไขงาน “${title}” ใช่หรือไม่?`
     : `ยืนยันเพิ่มงาน “${title}” ใช่หรือไม่?`;
@@ -4397,14 +4276,15 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
     uploadedAttachments = preparedAttachments.uploaded;
     submitButton.textContent = 'กำลังบันทึก...';
     const isEditing = Boolean(editingId);
-    if(isEditing) data.id = editingId;
+    data.id = isEditing ? editingId : draftTaskId;
     const result = await apiRequest(isEditing ? 'update' : 'create', {task:data});
+    const savedTask = supabaseRowToTask(result.task);
     uploadedAttachments = [];
     if(isEditing){
       const idx = mockTasks.findIndex(t => t.id === editingId);
-      if(idx >= 0) mockTasks[idx] = result.task;
+      if(idx >= 0) mockTasks[idx] = savedTask;
     }else{
-      mockTasks.push(result.task);
+      mockTasks.push(savedTask);
     }
     webReminderController.refresh();
     setBackendStatus('บันทึกข้อมูลลง Supabase เรียบร้อย');
@@ -4413,7 +4293,7 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
     closeModal();
     populateOwnerFilter();
     renderCalendar();
-    showTaskSummary(result.task);
+    showTaskSummary(savedTask);
   }catch(error){
     console.error(error);
     if(uploadedAttachments.length){
@@ -4427,16 +4307,8 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
 });
 
 document.getElementById('btnDelete').addEventListener('click', async () => {
-  if(!editingId) return;
+  if(!editingId || !requireWorkspaceLogin()) return;
   const task = mockTasks.find(item => item.id === editingId);
-  const deletePassword = await requestActionDialog({
-    title:'กรอกรหัสผ่าน',
-    message:'กรุณาใส่รหัสผ่านก่อนลบงานออกจากระบบ',
-    confirmLabel:'ตรวจสอบรหัส',
-    password:true,
-    danger:true,
-  });
-  if(deletePassword === null) return;
   const confirmed = await requestActionDialog({
     title:'ยืนยันการลบงาน',
     message:`ต้องการลบงาน “${task?.title || 'งานนี้'}” ออกจาก Supabase ใช่หรือไม่?`,
@@ -4448,14 +4320,10 @@ document.getElementById('btnDelete').addEventListener('click', async () => {
   const deleteButton = document.getElementById('btnDelete');
   deleteButton.disabled = true;
   try{
-    if(isBackendConfigured()){
-      await apiRequest('delete', {id:editingId, deletePassword});
-    }else{
-      throw new Error('ยังไม่ได้เชื่อมต่อ Google Apps Script จึงไม่สามารถลบงานได้');
-    }
+    await apiRequest('delete', {id:editingId});
     mockTasks = mockTasks.filter(t => t.id !== editingId);
     webReminderController.refresh();
-    showToast(isBackendConfigured() ? 'ลบงานออกจาก Supabase แล้ว' : 'ลบงานเรียบร้อย (โหมดตัวอย่าง)', 'ok');
+    showToast('ลบงานออกจาก Supabase แล้ว', 'ok');
     closeModal();
     populateOwnerFilter();
     renderCalendar();
