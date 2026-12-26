@@ -38,6 +38,7 @@ jobs:
           cp supabase/migrations/20261226064500_workspace_password_guard.sql "$stage/supabase/migrations/"
           cp supabase/migrations/20261226065554_workspace_calendar_planner.sql "$stage/supabase/migrations/"
           cp supabase/migrations/20261226070412_workspace_projects.sql "$stage/supabase/migrations/"
+          cp supabase/migrations/20261226071354_workspace_notes_notifications.sql "$stage/supabase/migrations/"
           cp -R supabase/functions "$stage/supabase/"
           if ! supabase start --workdir "$stage" -x studio,imgproxy,logflare,vector,realtime,supavisor > "$stage/start.log" 2>&1; then
             cat "$stage/start.log"

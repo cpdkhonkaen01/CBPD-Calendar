@@ -6,6 +6,7 @@ import { workspaceTasks } from "./tasks.ts";
 import { calendarWrite } from "./calendar.ts";
 import { workspaceAgenda } from "./agenda.ts";
 import { workspaceProjects } from "./projects.ts";
+import { workspaceProductivity } from "./productivity.ts";
 
 type AuthAccount = { id: string; email: string };
 type CodePurpose = "activation" | "recovery";
@@ -197,6 +198,10 @@ async function handle(request: Request) {
       return await workspaceTasks(request, body);
   }
   if (typeof body.action === "string" && body.action.startsWith("project-")) return await workspaceProjects(request, body);
+  if (typeof body.action === "string" && (body.action.startsWith("note-") ||
+    body.action.startsWith("notification-") || body.action === "global-search")) {
+    return await workspaceProductivity(request, body);
+  }
 
   const person = typeof body.person === "string" ? body.person : "";
   if (!uuidPattern.test(person)) throw new WorkspaceError(400, "กรุณาเลือกชื่อเจ้าหน้าที่");

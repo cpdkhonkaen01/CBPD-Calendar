@@ -70,6 +70,23 @@ small{display:block;margin-top:.3rem}
 .project-checklist input:not([type="checkbox"]){width:auto;min-width:8rem;flex:1}
 .project-checklist .account-actions{margin:.25rem 0}
 .budget-warning{color:#a14015}
+.workspace-tools{display:flex;gap:.75rem;align-items:end;flex-wrap:wrap;margin:0 0 1rem}
+.workspace-tools form{display:flex;gap:.4rem;align-items:end;flex:1;min-width:min(100%,18rem)}
+.workspace-tools form label{flex:1;margin:0}
+.workspace-tools details summary{cursor:pointer;padding:.5rem}
+#global-search-results{border:1px solid #8aaa9e;border-radius:.65rem;padding:.75rem;margin-block:.7rem}
+.note-card{border-inline-start-width:.35rem}
+.note-blue{border-inline-start-color:#4289db}
+.note-purple{border-inline-start-color:#a48ae8}
+.note-green{border-inline-start-color:#38a58c}
+.note-amber{border-inline-start-color:#d79542}
+.note-neutral{border-inline-start-color:#8aaa9e}
+.note-excerpt{overflow-wrap:anywhere;white-space:pre-line}
+.rendered-note{overflow-wrap:anywhere}
+.rendered-note .checkbox{margin:.35rem 0}
+.note-toolbar{margin-bottom:.35rem}
+#note-form details,#notification-settings{margin:.75rem 0}
+.notice-read{opacity:.75}
 @media(prefers-color-scheme:dark){.budget-warning{color:#ffb083}}
 main:has(#task-kanban:not([hidden])){width:min(100% - 2rem,92rem)}
 #holidays-admin{margin:1rem 0}

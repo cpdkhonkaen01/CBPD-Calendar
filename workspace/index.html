@@ -10,6 +10,7 @@
   <script src="/workspace/session.js" defer></script>
   <script src="/workspace/agenda.js" defer></script>
   <script src="/workspace/projects.js" defer></script>
+  <script src="/workspace/productivity.js" defer></script>
   <script src="/workspace/board.js" defer></script>
   <script src="/workspace/workspace.js" defer></script>
 </head>
@@ -58,7 +59,24 @@
         <button id="nav-calendar" type="button" aria-pressed="false">ปฏิทิน</button>
         <button id="nav-planner" type="button" aria-pressed="false">แผนรายวัน</button>
         <button id="nav-projects" type="button" aria-pressed="false">โครงการ</button>
+        <button id="nav-notes" type="button" aria-pressed="false">บันทึก</button>
+        <button id="nav-notifications" type="button" aria-pressed="false">แจ้งเตือน <span id="notification-count"></span></button>
       </nav>
+      <div class="workspace-tools">
+        <form id="global-search-form">
+          <label>ค้นหาในพื้นที่ทำงาน <input id="global-search" type="search" minlength="2" maxlength="120" autocomplete="off"></label>
+          <button type="submit">ค้นหา</button>
+        </form>
+        <details id="workspace-quick-add"><summary>เพิ่มด่วน</summary>
+          <div class="account-actions">
+            <button type="button" data-quick-add="calendar">นัดหมาย</button>
+            <button type="button" data-quick-add="tasks">ภาระงาน</button>
+            <button type="button" data-quick-add="projects">โครงการ</button>
+            <button type="button" data-quick-add="notes">บันทึก</button>
+          </div>
+        </details>
+      </div>
+      <div id="global-search-results" aria-live="polite" hidden></div>
       <div id="dashboard-panel">
         <div class="dashboard-grid">
           <button class="dashboard-card" data-agenda="today" type="button">งานกลุ่มวันนี้ <strong id="count-today">—</strong></button>
@@ -246,6 +264,100 @@
             <button id="project-cancel" type="button">ยกเลิก</button>
           </div>
         </form>
+      </div>
+      <div id="notes-panel" hidden>
+        <div class="section-heading">
+          <h2>บันทึกของฉัน</h2>
+          <button id="note-add" type="button" class="primary">เพิ่มบันทึก</button>
+        </div>
+        <div id="note-browser">
+          <div class="task-fields">
+            <label>มุมมอง <select id="note-view"><option value="card">การ์ด</option><option value="list">รายการ</option></select></label>
+            <label class="checkbox"><input id="note-pinned-only" type="checkbox"> เฉพาะบันทึกปักหมุด</label>
+          </div>
+          <div id="note-list"></div>
+          <div class="account-actions">
+            <button id="note-prev" type="button" hidden>ก่อนหน้า</button>
+            <button id="note-next" type="button" hidden>ถัดไป</button>
+          </div>
+        </div>
+        <div id="note-detail" hidden></div>
+        <form id="note-form" class="editor" hidden>
+          <label>ชื่อบันทึก <input name="title" maxlength="200" required></label>
+          <div class="task-fields">
+            <label>ประเภท <select name="kind"><option value="note">บันทึก</option><option value="meeting">บันทึกการประชุม</option><option value="sticky">โน้ตเตือนใจ</option></select></label>
+            <label>สี <select name="color"><option value="green">เขียว</option><option value="blue">ฟ้า</option>
+              <option value="purple">ม่วง</option><option value="amber">ส้ม</option><option value="neutral">เทา</option>
+            </select></label>
+            <label>หมวดหมู่ <input name="category" maxlength="80"></label>
+          </div>
+          <label>แท็ก (คั่นด้วยจุลภาค) <input name="tags" maxlength="615"></label>
+          <label class="checkbox"><input name="pinned" type="checkbox"> ปักหมุดบันทึก</label>
+          <label for="note-content">เนื้อหา</label>
+          <div class="account-actions note-toolbar" aria-label="จัดรูปแบบข้อความ">
+            <button type="button" data-note-format="heading">หัวข้อ</button>
+            <button type="button" data-note-format="bold">ตัวหนา</button>
+            <button type="button" data-note-format="italic">ตัวเอียง</button>
+            <button type="button" data-note-format="list">รายการ</button>
+            <button type="button" data-note-format="check">Checklist</button>
+          </div>
+          <textarea id="note-content" name="content" maxlength="20000" rows="8"></textarea>
+          <details><summary>ดูตัวอย่างเนื้อหา</summary><div id="note-preview" class="rendered-note"></div></details>
+          <details id="note-link-editor">
+            <summary>เชื่อมภาระงานหรือโครงการ</summary>
+            <label>ภาระงาน <select name="task_id"><option value="">ไม่เชื่อม</option></select></label>
+            <label>โครงการ <select name="project_id"><option value="">ไม่เชื่อม</option></select></label>
+          </details>
+          <p id="note-save-status" role="status"></p>
+          <div class="account-actions">
+            <button type="submit" class="primary">บันทึก</button>
+            <button id="note-cancel" type="button">ปิดตัวแก้ไข</button>
+          </div>
+        </form>
+      </div>
+      <div id="notifications-panel" hidden>
+        <div class="section-heading"><h2>ศูนย์แจ้งเตือน</h2></div>
+        <div class="account-actions">
+          <button id="notification-read-all" type="button">อ่านทั้งหมด</button>
+          <button id="notification-refresh" type="button">โหลดล่าสุด</button>
+        </div>
+        <div class="task-fields">
+          <label>ประเภท <select id="notification-kind">
+            <option value="">ทั้งหมด</option><option value="daily">สรุปรายวัน</option><option value="weekly">สรุปรายสัปดาห์</option>
+            <option value="event">นัดหมาย</option><option value="deadline">กำหนดส่ง</option><option value="overdue">งานเกินกำหนด</option>
+            <option value="project">โครงการ</option><option value="test">ทดสอบ</option>
+          </select></label>
+          <label class="checkbox"><input id="notification-unread" type="checkbox"> เฉพาะที่ยังไม่อ่าน</label>
+        </div>
+        <ul id="notification-list" class="workspace-list"></ul>
+        <div class="account-actions">
+          <button type="button" id="notification-prev" hidden>ก่อนหน้า</button>
+          <button type="button" id="notification-next" hidden>ถัดไป</button>
+        </div>
+        <details id="notification-settings">
+          <summary>ตั้งค่าการแจ้งเตือนในแอป</summary>
+          <form id="notification-form" class="editor">
+            <div class="task-fields">
+              <label class="checkbox"><input name="daily" type="checkbox"> สรุปรายวัน</label>
+              <label class="checkbox"><input name="weekly" type="checkbox"> สรุปรายสัปดาห์</label>
+              <label class="checkbox"><input name="deadline" type="checkbox"> กำหนดส่ง</label>
+              <label class="checkbox"><input name="overdue" type="checkbox"> งานเกินกำหนด</label>
+              <label class="checkbox"><input name="event" type="checkbox"> นัดหมาย</label>
+              <label class="checkbox"><input name="project" type="checkbox"> โครงการใกล้สิ้นสุด</label>
+            </div>
+            <div class="task-fields">
+              <label>ชั่วโมงที่รับสรุปและเตือนงาน (0–23) <input name="digest_hour" type="number" min="0" max="23" required></label>
+              <label>เตือนนัดล่วงหน้า (นาที) <input name="event_lead" type="number" min="0" max="1440" required></label>
+              <label>เริ่มห้ามรบกวน <input name="quiet_start" type="time"></label>
+              <label>สิ้นสุดห้ามรบกวน <input name="quiet_end" type="time"></label>
+            </div>
+            <label class="checkbox"><input name="business_days" type="checkbox"> รับเฉพาะวันทำการ</label>
+            <div class="account-actions">
+              <button type="submit" class="primary">บันทึกการตั้งค่า</button>
+              <button type="button" id="notification-test">ส่งแจ้งเตือนทดสอบ</button>
+            </div>
+          </form>
+        </details>
       </div>
       <p id="board-status" role="status" aria-live="polite"></p>
     </section>

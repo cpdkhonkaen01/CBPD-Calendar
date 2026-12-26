@@ -224,11 +224,12 @@ const workspaceBoard = (() => {
   }
 
   function switchPanel(panel) {
-    for (const name of ['dashboard', 'tasks', 'calendar', 'planner', 'projects']) {
+    for (const name of ['dashboard', 'tasks', 'calendar', 'planner', 'projects', 'notes', 'notifications']) {
       byId(name + '-panel').hidden = name !== panel;
       byId('nav-' + name).setAttribute('aria-pressed', String(name === panel));
     }
     status.textContent = '';
+    workspaceProductivity.hideSearch();
   }
 
   function showTasks(mode = filter.value) {
@@ -278,6 +279,14 @@ const workspaceBoard = (() => {
     switchPanel('projects');
     workspaceProjects.browse();
   });
+  byId('nav-notes').addEventListener('click', () => {
+    switchPanel('notes');
+    workspaceProductivity.browseNotes();
+  });
+  byId('nav-notifications').addEventListener('click', () => {
+    switchPanel('notifications');
+    workspaceProductivity.loadNotifications();
+  });
   byId('task-add').addEventListener('click', () => showForm());
   byId('task-cancel').addEventListener('click', closeForm);
   filter.addEventListener('change', () => showTasks());
@@ -309,6 +318,7 @@ const workspaceBoard = (() => {
     for (const name of ['today', 'tomorrow', 'open', 'overdue', 'done']) byId('count-' + name).textContent = '—';
     workspaceAgenda.clear();
     workspaceProjects.clear();
+    workspaceProductivity.clear();
     switchPanel('dashboard');
     renderAgenda();
   }
@@ -316,11 +326,25 @@ const workspaceBoard = (() => {
   function open(profile) {
     clear();
     workspaceAgenda.setAdmin(profile.role === 'admin');
+    workspaceProductivity.refreshBadge();
     byId('agenda-list').replaceChildren(emptyLine('กำลังโหลดงานกลุ่ม…'));
     return loadDashboard();
   }
 
-  return { open, clear, viewProject: id => {
+  return { open, clear,
+    viewNote: id => { switchPanel('notes'); workspaceProductivity.noteDetail(id); },
+    viewDate: (day, source, title) => {
+      switchPanel('calendar');
+      workspaceAgenda.focusDay(day, source, title);
+    },
+    addNew: panel => {
+      switchPanel(panel);
+      if (panel === 'calendar') { workspaceAgenda.loadCalendar(); byId('event-add').click(); }
+      if (panel === 'tasks') { loadTasks(); showForm(); }
+      if (panel === 'projects') { workspaceProjects.browse(); byId('project-add').click(); }
+      if (panel === 'notes') { workspaceProductivity.browseNotes(); byId('note-add').click(); }
+    },
+    viewProject: id => {
     switchPanel('projects');
     workspaceProjects.detail(id);
   }, openTask: async id => {

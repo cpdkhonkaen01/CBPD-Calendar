@@ -47,7 +47,7 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
           u.host === "example.org" &&
           ["/", "/calendar-push.js", "/web-reminders.js", "/install-app.js",
             "/workspace/", "/workspace/session.js", "/workspace/workspace.js", "/workspace/board.js",
-            "/workspace/agenda.js", "/workspace/projects.js", "/workspace/workspace.css"]
+            "/workspace/agenda.js", "/workspace/projects.js", "/workspace/productivity.js", "/workspace/workspace.css"]
             .includes(u.pathname)
         ) {
           return r.fulfill({
@@ -103,6 +103,8 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
             });
             if (action === "plan-list") json.items = [];
             if (action === "project-list") json.items = [];
+            if (action === "note-list") json.notes = [];
+            if (action === "notification-list") Object.assign(json, { unread: 1, items: [] });
             if (action === "task-create") personalTask = r.request().postDataJSON();
             if (action === "task-status") personalTask.status = r.request().postDataJSON().status;
             if (action === "task-archive") personalTask = undefined;
@@ -227,6 +229,15 @@ const { chromium } = require("playwright"), assert = require("assert/strict");
       await page.locator("#project-form input[name=title]").fill("โครงการทดสอบ");
       assert.equal(await page.locator("#project-form").evaluate(el => el.checkValidity()), true);
       await page.click("#project-cancel");
+      await page.click("#nav-notes");
+      await page.getByText("ยังไม่มีบันทึกในรายการนี้").waitFor();
+      await page.click("#note-add");
+      await page.fill("#note-content", "บันทึกทดสอบ");
+      await page.evaluate(() => document.querySelector("#note-content").select());
+      await page.click("[data-note-format=bold]");
+      assert.equal(await page.inputValue("#note-content"), "**บันทึกทดสอบ**");
+      await page.click("#nav-notifications");
+      await page.getByText("ไม่มีการแจ้งเตือนในรายการนี้").waitFor();
       await page.click("#nav-tasks");
       await page.click("#task-add");
       await page.fill("#task-title", "งานส่วนตัวทดสอบ");

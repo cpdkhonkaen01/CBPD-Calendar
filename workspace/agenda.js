@@ -457,6 +457,13 @@ const workspaceAgenda = (() => {
 
   return {
     loadCalendar, loadPlanner,
+    focusDay(day, source = 'all', title = '') {
+      calendarDay.value = day || today();
+      node('calendar-view').value = 'day';
+      node('calendar-source').value = source;
+      node('calendar-search').value = title;
+      loadCalendar();
+    },
     setAdmin(value) {
       admin = value;
       node('holidays-admin').hidden = !value;
