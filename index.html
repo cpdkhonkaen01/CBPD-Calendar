@@ -499,7 +499,6 @@
   /* ===== List view ===== */
   .list-view{display:none; padding:18px 22px 24px; background:#F8FFFC;}
   .list-date-group{margin-bottom:18px; scroll-margin-top:12px;}
-  .list-day-empty{margin:0; padding:12px 14px; color:var(--color-text-muted);}
   .list-date-heading{
     display:flex;
     align-items:center;
@@ -3096,13 +3095,9 @@ function renderListView(){
   );
   const now = new Date();
   const today = dstr(now.getFullYear(), now.getMonth(), now.getDate());
-  if(viewDate.getFullYear() === now.getFullYear() && viewDate.getMonth() === now.getMonth()
-    && !taskOccurrences.some(occurrence => occurrence.listDate === today)){
-    taskOccurrences.push({task:null, listDate:today});
-  }
   taskOccurrences.sort((a,b) =>
-    a.listDate.localeCompare(b.listDate) ||
-    (a.task?.startTime || '09:00').localeCompare(b.task?.startTime || '09:00')
+    b.listDate.localeCompare(a.listDate) ||
+    (a.task.startTime || '09:00').localeCompare(b.task.startTime || '09:00')
   );
   document.getElementById('resultCount').textContent = `${monthTasks.length} งาน`;
 
@@ -3127,14 +3122,6 @@ function renderListView(){
       heading.append(document.createTextNode(listDate === today ? `วันนี้ · ${dateLabel}` : dateLabel));
       group.appendChild(heading);
       listView.appendChild(group);
-    }
-
-    if(!task){
-      const message = document.createElement('p');
-      message.className = 'list-day-empty';
-      message.textContent = 'ไม่มีงานวันนี้ที่ตรงกับตัวกรอง';
-      group.appendChild(message);
-      return;
     }
 
     const item = document.createElement('button');
@@ -4515,33 +4502,12 @@ mobileLayout.addEventListener('change', event => {
   }
 });
 
-async function openListAtToday(){
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const today = dstr(year, month, now.getDate());
-  activeView = 'list';
-  viewDate = new Date(year, month, 1);
-  const loading = renderOrLoadCurrentWindow();
-  const scrollToToday = () => {
-    if(activeView !== 'list' || viewDate.getFullYear() !== year || viewDate.getMonth() !== month) return;
-    document.querySelector(`.list-date-group[data-date="${today}"]`)?.scrollIntoView({block:'start'});
-  };
-  scrollToToday();
-  await loading;
-  scrollToToday();
-}
-
 document.querySelectorAll('.view-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    if(btn.dataset.view === 'list'){
-      openListAtToday();
-      return;
-    }
     const changed = btn.dataset.view !== activeView;
     activeView = btn.dataset.view;
     updateViewVisibility();
-    if(changed && btn.closest('.mobile-nav')) window.scrollTo(0, 0);
+    if(activeView === 'list' || (changed && btn.closest('.mobile-nav'))) window.scrollTo(0, 0);
   });
 });
 
