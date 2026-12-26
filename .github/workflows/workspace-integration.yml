@@ -34,11 +34,10 @@ jobs:
           supabase init --workdir "$stage"
           mkdir -p "$stage/supabase/migrations"
           cp supabase/tests/workspace-integration-fixture.sql "$stage/supabase/migrations/20261226000000_workspace_fixture.sql"
-          cp supabase/migrations/20261226043502_workspace_accounts.sql supabase/migrations/20261226045541_workspace_dashboard_tasks.sql "$stage/supabase/migrations/"
+          cp supabase/migrations/20261226043502_workspace_accounts.sql supabase/migrations/20261226045541_workspace_dashboard_tasks.sql supabase/migrations/20261226052216_workspace_release_bootstrap.sql "$stage/supabase/migrations/"
           cp -R supabase/functions "$stage/supabase/"
-          printf '%s\n' 'WORKSPACE_ACTIVATION_SECRET=integration-only-4xSpftE853aJMgTeSxC5NxvqrxMb' > "$stage/functions.env"
           supabase start --workdir "$stage" -x studio,imgproxy,logflare,vector,realtime,supavisor
-          supabase functions serve workspace --workdir "$stage" --no-verify-jwt --env-file "$stage/functions.env" > "$stage/functions.log" 2>&1 &
+          supabase functions serve workspace --workdir "$stage" --no-verify-jwt > "$stage/functions.log" 2>&1 &
           config="$(supabase status --workdir "$stage" -o json)"
           export WORKSPACE_TEST_URL="$(jq -er '.API_URL' <<< "$config")"
           export WORKSPACE_TEST_ANON="$(jq -er '.ANON_KEY' <<< "$config")"

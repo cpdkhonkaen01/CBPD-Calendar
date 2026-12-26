@@ -7,17 +7,12 @@
 ### ตั้งค่าในสภาพแวดล้อมทดสอบ
 
 1. สร้างสภาพแวดล้อม Supabase แยกที่มี Schema ปฏิทินและ `calendar_settings` เดิม ใช้ข้อมูลทดสอบสำหรับงานและไฟล์แนบ เทียบประวัติ Migration จริงกับ Git ตาม [แผนพัฒนา](IMPLEMENTATION_PLAN.md) ก่อนเลือกวิธีนำ Migration ไปใช้
-2. ใช้ Migration `20261226043502_workspace_accounts.sql` และ `20261226045541_workspace_dashboard_tasks.sql` ซึ่งเพิ่มทะเบียนบุคคล การเปิดบัญชี Dashboard ภาระงานส่วนตัว และการบันทึกงานกลุ่ม ใช้ Dashboard ปิดการสมัครบัญชีเองใน Supabase Auth
+2. ใช้ Migration ของ Workspace ตามลำดับใน `supabase/migrations` เพื่อเพิ่มทะเบียนบุคคล การเปิดบัญชี Dashboard ภาระงานส่วนตัว และการบันทึกงานกลุ่ม Migration ล่าสุดสร้างกุญแจตรวจรหัสใน Supabase Vault และบังคับการเปิดใช้จากทะเบียนเจ้าหน้าที่ก่อนสร้างบัญชี Auth
    ใช้บทบาท `postgres` ที่อ่านตาราง Auth ได้เพื่อสร้างฟังก์ชันแคบใน Schema ภายใน ฟังก์ชันนี้เปิดให้ `service_role` เรียกผ่าน API ที่กำหนดโดยไม่เพิ่มสิทธิ์อ่านตาราง Auth โดยตรง
-3. สร้าง Supabase Auth User สำหรับ Admin คนแรกในสภาพแวดล้อมเป้าหมาย แล้วผูก UUID กับรายชื่อบุคคลที่ตรวจสอบแล้วผ่าน SQL Editor ของ Supabase ใช้ UUID จริงสองค่าจากสภาพแวดล้อมเดียวกัน ตรวจว่าคำสั่งคืนเจ้าหน้าที่คนที่ตั้งใจ
+3. สำหรับ Admin คนแรก ให้สร้างลิงก์ตั้งรหัสผ่านใช้ครั้งเดียวโดยเรียก `workspace_prepare_first_admin` ด้วย UUID จากรายชื่อที่ยืนยันแล้วและค่า SHA-256 ของข้อความ `bootstrap:<person-id>:<token>` เก็บ Token สุ่มขนาด 32 ไบต์ในรูปเลขฐาน 16 ไว้ในช่องทางส่วนตัว แล้วส่งเจ้าของลิงก์ `/workspace/#setup=<token>&person=<person-id>` ภายใน 30 นาที
 
    ```sql
-   select id, display_name, user_id, role from public.workspace_people;
-
-   update public.workspace_people
-      set role = 'admin', user_id = '<auth-user-uuid>'::uuid
-    where id = '<workspace-person-uuid>'::uuid and user_id is null
-   returning id, display_name, role;
+   select public.workspace_prepare_first_admin('<workspace-person-uuid>'::uuid, '<sha256-hex>');
    ```
 
 4. ตั้ง Secrets สำหรับ Edge Functions ด้วยค่าของระบบทดสอบ จากนั้น Deploy `workspace` และ `manage-responsible-people` ไปยังโปรเจกต์ทดสอบ ใช้ `--no-verify-jwt` สำหรับสองฟังก์ชันนี้ โดย `workspace` เปิดเฉพาะการอ่านรายชื่อ การเข้าสู่ระบบ และการส่งรหัสเปิดใช้งานให้ผู้ที่ยังไม่มีเซสชัน ทั้งสองฟังก์ชันตรวจ Access Token และสิทธิ์ฝั่งเซิร์ฟเวอร์สำหรับการจัดการบัญชีและงานกลุ่ม
@@ -26,7 +21,7 @@
 | ตัวแปรฝั่งเซิร์ฟเวอร์ | ใช้สำหรับ |
 | --- | --- |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | ค่าจากสภาพแวดล้อม Supabase |
-| `WORKSPACE_ACTIVATION_SECRET` | ค่าสุ่มลับอย่างน้อย 32 อักขระสำหรับตรวจรหัสเปิดใช้งาน |
+| `WORKSPACE_ACTIVATION_SECRET` | ตัวเลือกสำหรับระบบทดสอบ หากเว้นไว้จะใช้กุญแจใน Supabase Vault |
 | `WORKSPACE_ORIGINS` | Origin เพิ่มเติมของเว็บไซต์ทดสอบ คั่นด้วยจุลภาค |
 
 ### การบันทึกงานกลุ่มและการเผยแพร่

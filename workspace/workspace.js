@@ -8,6 +8,10 @@
   let mode = 'login';
   let profile;
   let codeTimeout;
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  let bootstrap = fragment.get('setup');
+  const bootstrapPerson = fragment.get('person');
+  if (bootstrap) history.replaceState(null, '', location.pathname + location.search);
 
   function showStatus(message = '') {
     status.textContent = message;
@@ -17,11 +21,15 @@
     mode = next;
     const needsCode = mode !== 'login';
     const recovery = mode === 'recovery';
-    byId('activation-fields').hidden = byId('confirmation-fields').hidden = !needsCode;
+    const firstAdmin = mode === 'activation' && !!bootstrap;
+    byId('activation-fields').hidden = !needsCode || firstAdmin;
+    byId('confirmation-fields').hidden = !needsCode;
     for (const name of ['login', 'activation', 'recovery']) {
       byId(name + '-mode').setAttribute('aria-pressed', String(name === mode));
     }
-    byId('activation-code').required = byId('confirmation').required = needsCode;
+    byId('activation-code').required = needsCode && !firstAdmin;
+    byId('confirmation').required = needsCode;
+    personSelect.disabled = firstAdmin;
     byId('activation-code').value = byId('confirmation').value = byId('password').value = '';
     byId('password').autocomplete = needsCode ? 'new-password' : 'current-password';
     byId('password').minLength = needsCode ? 12 : 0;
@@ -158,7 +166,11 @@
     try {
       if (mode !== 'login') {
         const action = mode === 'recovery' ? 'recover' : 'activate';
-        await workspaceClient.call(action, { person, password, code: byId('activation-code').value });
+        await workspaceClient.call(action, {
+          person, password, code: byId('activation-code').value,
+          ...(action === 'activate' && bootstrap ? { bootstrap } : {}),
+        });
+        bootstrap = null;
         setMode('login');
       }
       const { session } = await workspaceClient.call('login', { person, password });
@@ -232,9 +244,9 @@
     clearCode();
     try { await loadAdminDirectory(); showStatus(); } catch (error) { showStatus(error.message); }
   });
-  byId('login-mode').addEventListener('click', () => setMode('login'));
+  byId('login-mode').addEventListener('click', () => { bootstrap = null; setMode('login'); });
   byId('activation-mode').addEventListener('click', () => setMode('activation'));
-  byId('recovery-mode').addEventListener('click', () => setMode('recovery'));
+  byId('recovery-mode').addEventListener('click', () => { bootstrap = null; setMode('recovery'); });
 
   async function initialize() {
     if (workspaceClient.hasSession()) {
@@ -248,6 +260,11 @@
     }
     byId('sign-in').hidden = false;
     await loadDirectory();
+    if (bootstrap && Array.from(personSelect.options).some(option => option.value === bootstrapPerson)) {
+      personSelect.value = bootstrapPerson;
+      setMode('activation');
+      showStatus('ตั้งรหัสผ่านสำหรับบัญชีผู้ดูแลคนแรก');
+    }
   }
 
   initialize();

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const base = new URL(process.env.WORKSPACE_TEST_URL);
@@ -39,14 +40,24 @@ const admin = directory.people.find(row => row.display_name === 'Staff Admin');
 const member = directory.people.find(row => row.display_name === 'Staff Member');
 assert.ok(admin && member);
 assert.equal(directory.people.length, 2);
+const registration = await fetch(new URL('/auth/v1/signup', base), {
+  method: 'POST',
+  headers: { apikey: anon, 'content-type': 'application/json' },
+  body: JSON.stringify({ email: 'visitor@example.com', password: 'Visitor local pass 105!' }),
+});
+assert.equal(registration.ok, false, 'Public Auth registration must be disabled');
 const adminPassword = 'Local admin pass 102!';
-const adminAccount = await request('/auth/v1/admin/users', {
-  method: 'POST', key: service, body: { email: 'admin@example.com', email_confirm: true, password: adminPassword },
-});
-await request('/rest/v1/workspace_people?id=eq.' + admin.id, {
-  method: 'PATCH', key: service, status: 204,
-  body: { user_id: adminAccount.id, role: 'admin' }, prefer: 'return=minimal',
-});
+const bootstrap = randomBytes(32).toString('hex');
+const digest = createHash('sha256').update('bootstrap:' + admin.id + ':' + bootstrap).digest('hex');
+assert.equal(await request('/rest/v1/rpc/workspace_prepare_first_admin', {
+  method: 'POST', key: service, body: { person: admin.id, digest },
+}), true);
+await edge('activate', { person: admin.id, code: '123456', password: adminPassword }, undefined, 400);
+await edge('activate', { person: admin.id, bootstrap, password: adminPassword });
+await edge('activate', { person: admin.id, bootstrap, password: adminPassword }, undefined, 400);
+assert.equal(await request('/rest/v1/rpc/workspace_prepare_first_admin', {
+  method: 'POST', key: service, body: { person: member.id, digest },
+}), false);
 const adminSession = (await edge('login', { person: admin.id, password: adminPassword })).session.access_token;
 const code = (await edge('issue', { person: member.id }, adminSession)).code;
 const password = 'Local member pass 207!';

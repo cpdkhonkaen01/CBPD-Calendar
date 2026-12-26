@@ -25,6 +25,11 @@ function randomCode() {
 
 async function codeHash(person: string, code: string, purpose: CodePurpose = "activation") {
   const secret = Deno.env.get("WORKSPACE_ACTIVATION_SECRET") ?? "";
+  if (!secret) {
+    const digest = await rpc<string | null>("workspace_activation_digest", { person, code, purpose });
+    if (digest) return digest;
+    throw new WorkspaceError(503, "ระบบเปิดใช้งานบัญชียังไม่ได้ตั้งค่า");
+  }
   if (secret.length < 32) throw new WorkspaceError(503, "ระบบเปิดใช้งานบัญชียังไม่ได้ตั้งค่า");
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -34,9 +39,17 @@ async function codeHash(person: string, code: string, purpose: CodePurpose = "ac
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function activate(person: string, code: string, password: string) {
-  if (!/^\d{6}$/.test(code)) throw errorCode();
-  const claim = await rpc<string | null>("workspace_claim_code", { person, digest: await codeHash(person, code) });
+async function activate(person: string, code: string, password: string, bootstrap?: string) {
+  let claim: string | null;
+  if (bootstrap) {
+    if (!/^[0-9a-f]{64}$/.test(bootstrap)) throw errorCode();
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("bootstrap:" + person + ":" + bootstrap));
+    const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+    claim = await rpc<string | null>("workspace_claim_bootstrap", { person, digest });
+  } else {
+    if (!/^\d{6}$/.test(code)) throw errorCode();
+    claim = await rpc<string | null>("workspace_claim_code", { person, digest: await codeHash(person, code) });
+  }
   if (!claim) throw errorCode();
   const [previous] = await rpc<AuthAccount[]>("workspace_auth_account", { person });
   let account: AuthAccount;
@@ -176,7 +189,8 @@ async function handle(request: Request) {
       return { success: true };
     }
     case "activate":
-      return await activate(person, String(body.code ?? ""), passwordInput(body.password));
+      return await activate(person, String(body.code ?? ""), passwordInput(body.password),
+        typeof body.bootstrap === "string" ? body.bootstrap : undefined);
     case "recover":
       return await recover(person, String(body.code ?? ""), passwordInput(body.password));
     case "login": {
