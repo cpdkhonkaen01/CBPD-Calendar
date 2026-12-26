@@ -366,7 +366,7 @@
     padding:10px 22px;
     font-size:12.5px;
     color:var(--color-text-muted);
-    border-bottom:1px solid var(--color-border);
+    border-top:1px solid var(--color-border);
     background:#F6FEFB;
     flex-wrap:wrap;
   }
@@ -1223,8 +1223,6 @@
   }
 
   @media (min-width:761px){
-    .calendar-card{display:flex; flex-direction:column;}
-    .legend{order:1; border-top:1px solid var(--color-border); border-bottom:none;}
     .stats{margin-top:10px; gap:8px;}
     .stat-card{padding:6px 10px; gap:8px; min-width:0;}
     .stat-icon{width:28px; height:28px; border-radius:7px;}
@@ -1347,7 +1345,8 @@
       border-radius:8px;
     }
     .btn-add .icon{width:14px; height:14px;}
-    .topbar-actions{gap:5px;}
+    .topbar-actions{gap:5px; flex-shrink:0;}
+    #pushOpen{padding:7px 9px; font-size:12px; min-height:36px; gap:4px;}
     .btn-admin{font-size:0; padding:8px;}
     .btn-admin .icon{width:16px; height:16px;}
     .stats{
@@ -1486,6 +1485,10 @@
     #summaryDate{font-size:13px; white-space:nowrap; overflow-wrap:normal;}
     footer.note{margin-top:12px; padding:0 10px; font-size:9.5px;}
   }
+  @media (max-width:359px){
+    #pushOpen span{display:none;}
+    #pushOpen{font-size:16px; padding:6px 8px;}
+  }
 </style>
 </head>
 <body>
@@ -1499,6 +1502,7 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button type="button" class="today-btn" id="pushOpen" aria-label="แจ้งเตือน" aria-haspopup="dialog">🔔 <span>แจ้งเตือน</span></button>
       <button class="btn-admin" id="btnAdmin" type="button" aria-label="เปิดศูนย์จัดการระบบ">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21c1.3-4.1 4.5-6 7-6 1.2 0 2.5.4 3.6 1.1"/><path d="M18 14v6M15 17h6"/></svg>
         จัดการระบบ
@@ -1600,10 +1604,14 @@
             </select>
           </label>
           <span class="result-count" id="resultCount"></span>
-          <button type="button" class="today-btn" id="pushOpen" aria-haspopup="dialog">🔔 แจ้งเตือน</button>
           <button type="button" class="today-btn" id="btnInstallCalendar" hidden>ติดตั้งแอป</button>
         </div>
       </div>
+      <div class="weekdays">
+        <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div>
+      </div>
+      <div class="grid" id="calGrid"></div>
+      <div class="list-view" id="listView"></div>
       <div class="legend" id="taskTypeLegend">
         <span><span class="dot project"></span> จัดโครงการ</span>
         <span><span class="dot participate"></span> ร่วมประชุม/สัมมนา/อบรม</span>
@@ -1615,11 +1623,6 @@
           คลิกวันที่เพื่อเพิ่มงาน · คลิกงานเพื่อแก้ไข
         </span>
       </div>
-      <div class="weekdays">
-        <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div>
-      </div>
-      <div class="grid" id="calGrid"></div>
-      <div class="list-view" id="listView"></div>
       <section class="personal-report" id="personalReport" aria-label="อินโฟกราฟิกสรุปงานรายบุคคล">
         <div class="report-controls">
           <label class="report-field person">ผู้รับผิดชอบ<select id="reportPerson"></select></label>
@@ -4495,13 +4498,7 @@ document.getElementById('btnToday').addEventListener('click', () => {
 
 /* ============ View and filters ============ */
 const mobileLayout = window.matchMedia('(max-width:760px)');
-function positionNotificationButton(){
-  const nextButton = document.getElementById(mobileLayout.matches ? 'btnInstallCalendar' : 'btnAdmin');
-  nextButton.before(document.getElementById('pushOpen'));
-}
-positionNotificationButton();
 mobileLayout.addEventListener('change', event => {
-  positionNotificationButton();
   if(event.matches && activeView === 'report'){
     activeView = 'calendar';
     updateViewVisibility();
