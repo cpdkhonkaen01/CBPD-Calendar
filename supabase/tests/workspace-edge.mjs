@@ -79,6 +79,7 @@ globalThis.fetch = async (address, options) => {
     case '/rest/v1/rpc/workspace_auth_account':
       return Response.json([]);
     case '/auth/v1/admin/users':
+      assert.equal(body.id, session);
       created = body;
       return Response.json({ id: user });
     case '/auth/v1/admin/users/' + user:

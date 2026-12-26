@@ -57,7 +57,7 @@ async function activate(person: string, code: string, password: string, bootstra
     account = await api("/auth/v1/admin/users/" + previous.id, { method: "PUT", body: { password } });
   } else {
     account = await api("/auth/v1/admin/users", { method: "POST", body: {
-      email: "staff-" + person + "@workspace.invalid", password, email_confirm: true,
+      id: claim, email: "staff-" + person + "@workspace.invalid", password, email_confirm: true,
       app_metadata: { workspace_person: person },
     } });
   }

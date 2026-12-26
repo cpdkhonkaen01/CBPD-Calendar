@@ -82,9 +82,8 @@ begin
   if not exists (
     select 1 from public.workspace_people person
     join public.workspace_activation_codes request on request.person_id = person.id
-    where person.id::text = new.raw_app_meta_data->>'workspace_person'
-      and person.enabled and person.user_id is null and request.purpose = 'activation'
-      and request.claim_id is not null and request.claimed_at > now() - interval '2 minutes'
+    where request.claim_id = new.id and person.enabled and person.user_id is null
+      and request.purpose = 'activation' and request.claimed_at > now() - interval '2 minutes'
       and new.email = 'staff-' || person.id || '@workspace.invalid'
   ) then raise exception 'Workspace account activation required' using errcode = '42501';
   end if;
